@@ -1,0 +1,130 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./eyrie-watch.db"
+}
+
+// Import Tracking
+
+model Import {
+  id             String   @id @default(cuid())
+  type           String   // ImportType: RANK_REQUIREMENTS, BADGE_REQUIREMENTS, SCOUT_LIST, etc.
+  status         String   // ImportStatus: REQUESTED, IN_PROGRESS, SUCCESSFUL, FAILED
+  filename       String
+  columns        String?  // JSON array of column names
+  successfulRows Int      @default(0)
+  failedRows     Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// Scout Data
+
+model Scout {
+  id              String                    @id @default(cuid())
+  name            String
+  patrol          String?
+  birthDate       DateTime?
+  currentRank     String?
+  currentRankDate DateTime?
+  awards          ScoutAward[]
+  requirements    ScoutRequirement[]
+  serviceHours    ScoutServiceHour[]
+  leadershipPos   ScoutLeadershipPosition[]
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+}
+
+// Awards and Requirements
+
+model Award {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  type         String        // AwardType: RANK or BADGE
+  description  String?
+  requirements Requirement[]
+  scoutAwards  ScoutAward[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Requirement {
+  id                String             @id @default(cuid())
+  awardId           String
+  award             Award              @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  awardType         String             // Denormalized: RANK or BADGE
+  awardName         String             // Denormalized: name of the award
+  code              String
+  description       String
+  minDays           Int
+  scoutRequirements ScoutRequirement[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@unique([awardId, code])
+}
+
+// Scout Progress
+
+model ScoutAward {
+  scoutId    String
+  scout      Scout    @relation(fields: [scoutId], references: [id], onDelete: Cascade)
+  scoutName  String   // Denormalized: name of the scout
+  awardId    String
+  award      Award    @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  awardType  String   // Denormalized: RANK or BADGE
+  awardName  String   // Denormalized: name of the award
+  earnedDate DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@id([scoutId, awardId])
+}
+
+model ScoutRequirement {
+  scoutId       String
+  scout         Scout       @relation(fields: [scoutId], references: [id], onDelete: Cascade)
+  scoutName     String      // Denormalized: name of the scout
+  requirementId String
+  requirement   Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  awardType     String      // Denormalized: RANK or BADGE
+  awardName     String      // Denormalized: name of the award
+  code          String      // Denormalized: requirement code
+  completedDate DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@id([scoutId, requirementId])
+}
+
+model ScoutServiceHour {
+  id             String   @id @default(cuid())
+  scoutId        String
+  scout          Scout    @relation(fields: [scoutId], references: [id], onDelete: Cascade)
+  scoutName      String   // Denormalized: name of the scout
+  activityName   String
+  activityDate   DateTime
+  hourCount      Float
+  isConservation Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model ScoutLeadershipPosition {
+  id           String    @id @default(cuid())
+  scoutId      String
+  scout        Scout     @relation(fields: [scoutId], references: [id], onDelete: Cascade)
+  scoutName    String    // Denormalized: name of the scout
+  positionName String
+  startDate    DateTime
+  endDate      DateTime?
+  comment      String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}

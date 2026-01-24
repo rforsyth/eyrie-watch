@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-electron/
+release/
+
+# Build resources - keep the directory but ignore generated icons if needed
+# build/
+
+# Prisma
+prisma/*.db
+prisma/*.db-journal
+
+# Environment variables
+.env
+.env.local
+
+# IDE
+.vscode/
+.kiro/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+tests/*.db
+tests/*.db-journal
