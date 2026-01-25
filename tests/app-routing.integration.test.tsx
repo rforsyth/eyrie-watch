@@ -4,7 +4,7 @@ import App from '../src/app';
 
 /**
  * Integration Tests for App Routing
- * 
+ *
  * These tests verify the end-to-end routing behavior of the application,
  * ensuring all routes render within AppShell and navigation works correctly.
  */
@@ -29,8 +29,8 @@ const mockElectronAPI = {
 
 beforeEach(() => {
   // Setup window.electronAPI mock
-  (window as any).electronAPI = mockElectronAPI;
-  
+  (window as unknown as { electronAPI: typeof mockElectronAPI }).electronAPI = mockElectronAPI;
+
   // Reset mock call counts
   vi.clearAllMocks();
 });
@@ -44,9 +44,8 @@ const waitForAppToLoad = async () => {
     () => {
       // Check that we're no longer on the splash screen
       expect(screen.queryByText('Scout Advancement Tracker')).toBeFalsy();
-      // Check that AppShell navigation is present (use getAllByText since 'Scout List' appears in nav and title)
-      const scoutListElements = screen.getAllByText('Scout List');
-      expect(scoutListElements.length).toBeGreaterThan(0);
+      // Check that AppShell navigation is present
+      expect(screen.getByText('Scouts')).toBeTruthy();
     },
     { timeout: 3000 }
   );
@@ -54,142 +53,112 @@ const waitForAppToLoad = async () => {
 
 describe('Integration Tests - App Routing', () => {
   describe('Routes render within AppShell', () => {
-    it('should render home page (Scout List) within AppShell', async () => {
+    it('should render home page (Scouts) within AppShell', async () => {
       render(<App />);
-      
+
       // Wait for loading to complete
       await waitForAppToLoad();
-      
-      // Verify AppShell elements are present (use getAllByText for elements that appear multiple times)
-      const eyrieWatchElements = screen.getAllByText('EyrieWatch');
-      expect(eyrieWatchElements.length).toBeGreaterThan(0);
-      expect(screen.getByText('Scout advancement')).toBeTruthy();
+
+      // Verify AppShell elements are present
+      expect(screen.getByText('EyrieWatch')).toBeTruthy();
       expect(screen.getByAltText('EyrieWatch')).toBeTruthy();
-      
-      // Verify navigation items are present (use getAllByText since they appear in nav and title)
-      const scoutListElements = screen.getAllByText('Scout List');
-      expect(scoutListElements.length).toBeGreaterThan(0);
-      const dataImportElements = screen.getAllByText('Data Import');
-      expect(dataImportElements.length).toBeGreaterThan(0);
-      const adminElements = screen.getAllByText('Administration');
-      expect(adminElements.length).toBeGreaterThan(0);
+
+      // Verify navigation items are present
+      expect(screen.getByText('Scouts')).toBeTruthy();
+      expect(screen.getByText('Data')).toBeTruthy();
+      expect(screen.getByText('Administration')).toBeTruthy();
     });
 
-    it('should render Data Import page within AppShell', async () => {
+    it('should render Data page within AppShell', async () => {
       render(<App />);
-      
+
       // Wait for loading to complete
       await waitForAppToLoad();
-      
-      // Navigate to Data Import page
-      const navButtons = screen.getAllByText('Data Import');
-      const dataImportNav = navButtons.find(el => el.tagName === 'BUTTON');
-      expect(dataImportNav).toBeTruthy();
-      
+
+      // Navigate to Data page
       await act(async () => {
-        fireEvent.click(dataImportNav!);
+        fireEvent.click(screen.getByText('Data'));
       });
-      
+
       // Wait for navigation to complete
       await waitFor(() => {
         expect(screen.getByText('Import scout and reference data')).toBeTruthy();
       });
-      
+
       // Verify AppShell elements are still present
-      const eyrieWatchElements = screen.getAllByText('EyrieWatch');
-      expect(eyrieWatchElements.length).toBeGreaterThan(0);
-      expect(screen.getByText('Scout advancement')).toBeTruthy();
+      expect(screen.getByText('EyrieWatch')).toBeTruthy();
       expect(screen.getByAltText('EyrieWatch')).toBeTruthy();
     });
 
     it('should render Administration page within AppShell', async () => {
       render(<App />);
-      
+
       // Wait for loading to complete
       await waitForAppToLoad();
-      
-      // Navigate to Administration page
-      const navButtons = screen.getAllByText('Administration');
-      const adminNav = navButtons.find(el => el.tagName === 'BUTTON');
-      expect(adminNav).toBeTruthy();
-      
+
+      // Navigate to Administration page (use getByRole to target the nav button)
       await act(async () => {
-        fireEvent.click(adminNav!);
+        fireEvent.click(screen.getByRole('button', { name: 'Administration' }));
       });
-      
+
       // Wait for navigation to complete
       await waitFor(() => {
         expect(screen.getByText('Manage application settings')).toBeTruthy();
       });
-      
+
       // Verify AppShell elements are still present
-      const eyrieWatchElements = screen.getAllByText('EyrieWatch');
-      expect(eyrieWatchElements.length).toBeGreaterThan(0);
-      expect(screen.getByText('Scout advancement')).toBeTruthy();
       expect(screen.getByAltText('EyrieWatch')).toBeTruthy();
     });
   });
 
   describe('Navigation between pages', () => {
-    it('should navigate from Data Import to Administration', async () => {
+    it('should navigate from Data to Administration', async () => {
       render(<App />);
-      
+
       // Wait for loading to complete
       await waitForAppToLoad();
-      
-      // Navigate to Data Import first
-      const dataImportButtons = screen.getAllByText('Data Import');
-      const dataImportNav = dataImportButtons.find(el => el.tagName === 'BUTTON');
-      
+
+      // Navigate to Data first
       await act(async () => {
-        fireEvent.click(dataImportNav!);
+        fireEvent.click(screen.getByText('Data'));
       });
-      
+
       await waitFor(() => {
         expect(screen.getByText('Import scout and reference data')).toBeTruthy();
       });
-      
+
       // Navigate to Administration
-      const adminButtons = screen.getAllByText('Administration');
-      const adminNav = adminButtons.find(el => el.tagName === 'BUTTON');
-      
       await act(async () => {
-        fireEvent.click(adminNav!);
+        fireEvent.click(screen.getByText('Administration'));
       });
-      
+
       // Wait for navigation and verify page changed
       await waitFor(() => {
         expect(screen.getByText('Manage application settings')).toBeTruthy();
       });
     });
 
-    it('should navigate from Administration back to Scout List', async () => {
+    it('should navigate from Administration back to Scouts', async () => {
       render(<App />);
-      
+
       // Wait for loading to complete
       await waitForAppToLoad();
-      
-      // Navigate to Administration
-      const adminButtons = screen.getAllByText('Administration');
-      const adminNav = adminButtons.find(el => el.tagName === 'BUTTON');
-      
+
+      // Navigate to Administration (use getByRole to target the nav button)
       await act(async () => {
-        fireEvent.click(adminNav!);
+        fireEvent.click(screen.getByRole('button', { name: 'Administration' }));
       });
-      
+
       await waitFor(() => {
         expect(screen.getByText('Manage application settings')).toBeTruthy();
       });
-      
-      // Navigate back to Scout List
-      const scoutListButtons = screen.getAllByText('Scout List');
-      const scoutListNav = scoutListButtons.find(el => el.tagName === 'BUTTON');
-      
+
+      // Navigate back to Scouts
       await act(async () => {
-        fireEvent.click(scoutListNav!);
+        fireEvent.click(screen.getByRole('button', { name: 'Scouts' }));
       });
-      
-      // Wait for navigation - verify we're back on Scout List by checking for the welcome message
+
+      // Wait for navigation - verify we're back on Scouts by checking for the welcome message
       await waitFor(() => {
         expect(screen.getByText('Welcome to EyrieWatch')).toBeTruthy();
       });
@@ -197,53 +166,41 @@ describe('Integration Tests - App Routing', () => {
   });
 
   describe('Page-specific titles', () => {
-    it('should display correct title and subtitle for Data Import page', async () => {
+    it('should display correct title and subtitle for Data page', async () => {
       render(<App />);
-      
+
       // Wait for loading to complete
       await waitForAppToLoad();
-      
-      // Navigate to Data Import
-      const dataImportButtons = screen.getAllByText('Data Import');
-      const dataImportNav = dataImportButtons.find(el => el.tagName === 'BUTTON');
-      
+
+      // Navigate to Data
       await act(async () => {
-        fireEvent.click(dataImportNav!);
+        fireEvent.click(screen.getByText('Data'));
       });
-      
+
       await waitFor(() => {
         expect(screen.getByText('Import scout and reference data')).toBeTruthy();
       });
-      
-      // Verify Data Import page title and subtitle
-      const titles = screen.getAllByText('Data Import');
-      expect(titles.length).toBeGreaterThan(0);
-      
+
+      // Verify Data page subtitle
       expect(screen.getByText('Import scout and reference data')).toBeTruthy();
     });
 
     it('should display correct title and subtitle for Administration page', async () => {
       render(<App />);
-      
+
       // Wait for loading to complete
       await waitForAppToLoad();
-      
+
       // Navigate to Administration
-      const adminButtons = screen.getAllByText('Administration');
-      const adminNav = adminButtons.find(el => el.tagName === 'BUTTON');
-      
       await act(async () => {
-        fireEvent.click(adminNav!);
+        fireEvent.click(screen.getByText('Administration'));
       });
-      
+
       await waitFor(() => {
         expect(screen.getByText('Manage application settings')).toBeTruthy();
       });
-      
-      // Verify Administration page title and subtitle
-      const titles = screen.getAllByText('Administration');
-      expect(titles.length).toBeGreaterThan(0);
-      
+
+      // Verify Administration page subtitle
       expect(screen.getByText('Manage application settings')).toBeTruthy();
     });
   });

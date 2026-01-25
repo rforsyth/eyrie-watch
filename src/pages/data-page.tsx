@@ -13,12 +13,14 @@ const DATA_TYPE_LABELS: Partial<Record<ImportType, string>> = {
   [ImportType.SCOUT_MERIT_BADGE_HISTORY]: 'Merit Badge History By Scout',
   [ImportType.SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS]: 'Uncompleted Merit Badge Requirements',
   [ImportType.SCOUT_SERVICE_LOG]: 'Scout Community Service Report',
-  [ImportType.SCOUT_LEADERSHIP_LOG]: 'Scout Leadership Report'
+  [ImportType.SCOUT_LEADERSHIP_LOG]: 'Scout Leadership Report',
 };
 
 export default function DataPage() {
   const navigate = useNavigate();
-  const [dataFreshness, setDataFreshness] = useState<Record<ImportType, number | null>>({} as Record<ImportType, number | null>);
+  const [dataFreshness, setDataFreshness] = useState<Record<ImportType, number | null>>(
+    {} as Record<ImportType, number | null>
+  );
   const [loading, setLoading] = useState<string | null>(null);
   const [pageLoading, setPageLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,11 +34,11 @@ export default function DataPage() {
     try {
       setPageLoading(true);
       setError(null);
-      
+
       if (!window.electronAPI) {
         throw new Error('Application not properly initialized. Please restart the application.');
       }
-      
+
       const freshness = await window.electronAPI.import.getDataFreshness();
       setDataFreshness(freshness);
     } catch (err) {
@@ -53,24 +55,24 @@ export default function DataPage() {
       if (!window.electronAPI) {
         throw new Error('Application not properly initialized. Please restart the application.');
       }
-      
+
       setLoading(dataType);
       setError(null);
 
       const filePath = await window.electronAPI.import.selectFile();
-      
+
       if (!filePath) {
         setLoading(null);
         return;
       }
 
       const result: ImportResult = await window.electronAPI.import.importFile(filePath, dataType);
-      
+
       if (result.success) {
         if (result.recordsFailed > 0) {
           showSuccess(
             `Imported ${result.recordsImported} records successfully. ` +
-            `${result.recordsFailed} records failed. Check console for details.`
+              `${result.recordsFailed} records failed. Check console for details.`
           );
           console.warn('Failed records:', result.errors);
         } else {
@@ -78,9 +80,10 @@ export default function DataPage() {
         }
         await loadImportData();
       } else {
-        const errorMsg = result.recordsImported > 0
-          ? `Partial import: ${result.recordsImported} records imported, ${result.recordsFailed} failed`
-          : `Import failed: ${result.errors.slice(0, 3).join(', ')}${result.errors.length > 3 ? '...' : ''}`;
+        const errorMsg =
+          result.recordsImported > 0
+            ? `Partial import: ${result.recordsImported} records imported, ${result.recordsFailed} failed`
+            : `Import failed: ${result.errors.slice(0, 3).join(', ')}${result.errors.length > 3 ? '...' : ''}`;
         setError(errorMsg);
         showError(errorMsg);
         if (result.errors.length > 0) {
@@ -116,7 +119,7 @@ export default function DataPage() {
     <div className="space-y-4">
       {/* Toast notifications */}
       <div className="fixed top-4 right-4 z-50 flex flex-col gap-2">
-        {toasts.map(toast => (
+        {toasts.map((toast) => (
           <Toast
             key={toast.id}
             message={toast.message}
@@ -131,14 +134,14 @@ export default function DataPage() {
       </Button>
 
       <h2 className="text-2xl font-bold text-text">Data Import</h2>
-      
+
       {pageLoading ? (
         <LoadingSpinner message="Loading import data..." />
       ) : (
         <>
           {error && (
-            <ErrorMessage 
-              message={error} 
+            <ErrorMessage
+              message={error}
               onRetry={loadImportData}
               onDismiss={() => setError(null)}
             />
@@ -156,9 +159,7 @@ export default function DataPage() {
                   <CardContent className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
                       <span className="text-sm font-semibold text-text">{label}</span>
-                      <Chip tone={freshnessClass}>
-                        {freshnessText}
-                      </Chip>
+                      <Chip tone={freshnessClass}>{freshnessText}</Chip>
                     </div>
                     <div className="flex-shrink-0">
                       <Button

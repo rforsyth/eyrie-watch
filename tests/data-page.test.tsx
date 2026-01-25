@@ -6,7 +6,7 @@ import { ImportType } from '../src/types/electron';
 
 /**
  * Unit Tests for DataPage Component
- * 
+ *
  * These tests verify that DataPage uses Card, Button, and Chip components,
  * displays import functionality correctly, and does not use old CSS classes.
  */
@@ -22,8 +22,8 @@ const mockElectronAPI = {
 
 beforeEach(() => {
   // Setup window.electronAPI mock
-  (window as any).electronAPI = mockElectronAPI;
-  
+  (window as unknown as { electronAPI: typeof mockElectronAPI }).electronAPI = mockElectronAPI;
+
   // Reset mock call counts
   vi.clearAllMocks();
 });
@@ -64,8 +64,10 @@ describe('DataPage - Unit Tests', () => {
       });
 
       // Verify Card components are rendered (they have specific Tailwind classes)
-      const cards = container.querySelectorAll('.rounded-xl.border.border-border.bg-surface.shadow-soft');
-      
+      const cards = container.querySelectorAll(
+        '.rounded-xl.border.border-border.bg-surface.shadow-soft'
+      );
+
       // Should have 6 cards (one for each import type)
       expect(cards.length).toBe(6);
     });
@@ -122,16 +124,18 @@ describe('DataPage - Unit Tests', () => {
       });
 
       // Verify Button components are used (has Button component classes)
-      const buttons = container.querySelectorAll('button.inline-flex.items-center.justify-center.gap-2.rounded-lg');
-      
+      const buttons = container.querySelectorAll(
+        'button.inline-flex.items-center.justify-center.gap-2.rounded-lg'
+      );
+
       // Should have 7 buttons (6 import buttons + 1 back button)
       expect(buttons.length).toBe(7);
-      
+
       // Verify import buttons have primary variant classes
-      const importButtons = Array.from(buttons).filter(btn => btn.textContent === 'Import');
+      const importButtons = Array.from(buttons).filter((btn) => btn.textContent === 'Import');
       expect(importButtons.length).toBe(6);
-      
-      importButtons.forEach(button => {
+
+      importButtons.forEach((button) => {
         expect(button.className).toContain('bg-brand');
         expect(button.className).toContain('text-ink');
       });
@@ -190,11 +194,11 @@ describe('DataPage - Unit Tests', () => {
       // Verify Chip components are used (has Chip component classes)
       const chips = container.querySelectorAll('span.inline-flex.items-center.rounded-full.border');
       expect(chips.length).toBe(6);
-      
+
       // Find the chip for "Today"
-      const todayChip = Array.from(chips).find(chip => chip.textContent === 'Today');
+      const todayChip = Array.from(chips).find((chip) => chip.textContent === 'Today');
       expect(todayChip).toBeTruthy();
-      
+
       // Verify it has ok tone classes
       expect(todayChip?.className).toContain('border-ok/30');
       expect(todayChip?.className).toContain('bg-ok/10');
@@ -221,9 +225,9 @@ describe('DataPage - Unit Tests', () => {
 
       // Find the chip for "5 days ago"
       const chips = container.querySelectorAll('span.inline-flex.items-center.rounded-full.border');
-      const recentChip = Array.from(chips).find(chip => chip.textContent === '5 days ago');
+      const recentChip = Array.from(chips).find((chip) => chip.textContent === '5 days ago');
       expect(recentChip).toBeTruthy();
-      
+
       // Verify it has ok tone classes
       expect(recentChip?.className).toContain('border-ok/30');
       expect(recentChip?.className).toContain('bg-ok/10');
@@ -250,9 +254,9 @@ describe('DataPage - Unit Tests', () => {
 
       // Find the chip for "10 days ago"
       const chips = container.querySelectorAll('span.inline-flex.items-center.rounded-full.border');
-      const staleChip = Array.from(chips).find(chip => chip.textContent === '10 days ago');
+      const staleChip = Array.from(chips).find((chip) => chip.textContent === '10 days ago');
       expect(staleChip).toBeTruthy();
-      
+
       // Verify it has warn tone classes
       expect(staleChip?.className).toContain('border-warn/30');
       expect(staleChip?.className).toContain('bg-warn/10');
@@ -279,9 +283,9 @@ describe('DataPage - Unit Tests', () => {
 
       // Find the chip for "Never imported"
       const chips = container.querySelectorAll('span.inline-flex.items-center.rounded-full.border');
-      const neverChip = Array.from(chips).find(chip => chip.textContent === 'Never imported');
+      const neverChip = Array.from(chips).find((chip) => chip.textContent === 'Never imported');
       expect(neverChip).toBeTruthy();
-      
+
       // Verify it has neutral tone classes
       expect(neverChip?.className).toContain('border-border');
       expect(neverChip?.className).toContain('bg-bg');
@@ -315,9 +319,9 @@ describe('DataPage - Unit Tests', () => {
       // Verify all import buttons are present and functional
       const importButtons = screen.getAllByText('Import');
       expect(importButtons.length).toBe(6);
-      
+
       // Verify each button is enabled (not disabled)
-      importButtons.forEach(button => {
+      importButtons.forEach((button) => {
         const buttonElement = button.closest('button');
         expect(buttonElement?.hasAttribute('disabled')).toBe(false);
       });
@@ -437,7 +441,7 @@ describe('DataPage - Unit Tests', () => {
       // Verify Tailwind flex utilities are used for layout
       const flexContainers = container.querySelectorAll('.flex');
       expect(flexContainers.length).toBeGreaterThan(0);
-      
+
       // Verify responsive flex classes
       const responsiveFlexContainers = container.querySelectorAll('[class*="sm:flex-row"]');
       expect(responsiveFlexContainers.length).toBeGreaterThan(0);

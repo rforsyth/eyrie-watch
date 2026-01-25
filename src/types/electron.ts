@@ -8,13 +8,13 @@ export enum ImportType {
   SCOUT_SERVICE_LOG = 'SCOUT_SERVICE_LOG',
   SCOUT_MERIT_BADGE_HISTORY = 'SCOUT_MERIT_BADGE_HISTORY',
   SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS = 'SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS',
-  SCOUT_RANK_REQUIREMENTS = 'SCOUT_RANK_REQUIREMENTS'
+  SCOUT_RANK_REQUIREMENTS = 'SCOUT_RANK_REQUIREMENTS',
 }
 
 export enum DetailLevel {
   High = 'high',
   Medium = 'medium',
-  Low = 'low'
+  Low = 'low',
 }
 
 export interface ImportResult {
@@ -44,14 +44,52 @@ export interface ScoutListItem {
   porDaysRequired: number;
   meritBadgesCompleted: number;
   meritBadgesRequired: number;
+  eagleBadgesCompleted: number;
+  eagleBadgesRequired: number;
   serviceHoursCompleted: number;
   serviceHoursRequired: number;
   needsAttention: boolean;
 }
 
+export interface RankRequirement {
+  code: string;
+  description: string;
+  minDays: number;
+  completedDate?: Date | null;
+}
+
+export interface MeritBadgeInfo {
+  name: string;
+  status: 'completed' | 'in_progress' | 'not_started';
+  requirementsCompleted: number;
+  requirementsTotal: number;
+  longestTimeRequirement?: {
+    code: string;
+    description: string;
+    minDays: number;
+  } | null;
+  isEagleRequired: boolean;
+}
+
+export interface LeadershipPosition {
+  positionName: string;
+  startDate: Date;
+  endDate: Date | null;
+  daysServed: number;
+  daysCountedForRank: number;
+}
+
+export interface ServiceProject {
+  activityName: string;
+  activityDate: Date;
+  hourCount: number;
+  isConservation: boolean;
+}
+
 export interface ScoutDetails {
   scout: Scout;
   currentRank: string;
+  currentRankDate: Date | null;
   age: number;
   daysTo18: number;
   porStatus: {
@@ -59,12 +97,14 @@ export interface ScoutDetails {
     daysCompleted: number;
     daysRequired: number;
     startDate: Date | null;
+    positions: LeadershipPosition[];
   };
   serviceHoursStatus: {
     serviceHours: number;
     conservationHours: number;
     serviceRequired: number;
     conservationRequired: number;
+    projects: ServiceProject[];
   };
   meritBadgesSummary: {
     completed: number;
@@ -73,9 +113,9 @@ export interface ScoutDetails {
   rankProgress: {
     activityTimeCompleted: number;
     activityTimeRequired: number;
-    requirementsCompleted: any[];
-    requirementsNeeded: any[];
-    longestTimeRequirement: any;
+    requirementsCompleted: RankRequirement[];
+    requirementsNeeded: RankRequirement[];
+    longestTimeRequirement: RankRequirement | null;
   };
   eagleMeritBadges: {
     completed: string[];
@@ -85,9 +125,27 @@ export interface ScoutDetails {
 }
 
 export interface MeritBadgeStatus {
-  completed: any[];
-  inProgress: any[];
-  needed: any[];
+  badges: MeritBadgeInfo[];
+  summary: {
+    completed: number;
+    inProgress: number;
+    eagleCompleted: number;
+    eagleRequired: number;
+  };
+}
+
+export interface MeritBadgeRequirement {
+  code: string;
+  description: string;
+  completed: boolean;
+  completedDate?: Date | null;
+}
+
+export interface MeritBadgeRequirementsData {
+  badgeName: string;
+  status: 'completed' | 'in_progress' | 'not_started';
+  requirements: MeritBadgeRequirement[];
+  hasReferenceData: boolean;
 }
 
 export interface Import {
@@ -117,6 +175,10 @@ export interface ElectronAPI {
   };
   meritBadges: {
     getForScout(scoutId: string): Promise<MeritBadgeStatus>;
+    getRequirements(scoutId: string, badgeName: string): Promise<MeritBadgeRequirementsData>;
+  };
+  export: {
+    saveMarkdown(content: string, defaultFilename: string): Promise<{ success: boolean; filePath?: string }>;
   };
   summary: {
     generate(scoutId: string, detailLevel: DetailLevel): Promise<string>;

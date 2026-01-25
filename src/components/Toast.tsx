@@ -22,25 +22,25 @@ export default function Toast({ message, type, duration = 5000, onClose }: Toast
     success: '✓',
     error: '✗',
     info: 'ℹ',
-    warning: '⚠'
+    warning: '⚠',
   };
 
   const styles: Record<ToastType, string> = {
     success: 'bg-ok/10 border-ok/30 text-ok',
     error: 'bg-danger/10 border-danger/30 text-danger',
     info: 'bg-sky/10 border-sky/30 text-sky',
-    warning: 'bg-warn/10 border-warn/30 text-warn'
+    warning: 'bg-warn/10 border-warn/30 text-warn',
   };
 
   return (
-    <div 
-      className={`flex items-center gap-3 p-4 rounded-lg border shadow-soft animate-slide-in ${styles[type]}`} 
+    <div
+      className={`flex items-center gap-3 p-4 rounded-lg border shadow-soft animate-slide-in ${styles[type]}`}
       role="alert"
     >
       <span className="text-xl flex-shrink-0">{icons[type]}</span>
       <span className="flex-1">{message}</span>
-      <button 
-        onClick={onClose} 
+      <button
+        onClick={onClose}
         className="text-2xl opacity-70 hover:opacity-100 transition"
         aria-label="Close"
       >

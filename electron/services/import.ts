@@ -1,6 +1,16 @@
 import { getPrismaClient } from './database.js';
+import { PrismaClient, Prisma } from '@prisma/client';
 import fs from 'fs';
 import { parse } from 'csv-parse/sync';
+
+// Type for CSV records parsed from files
+type CsvRecord = Record<string, string>;
+
+// Type for Prisma transaction client
+type PrismaTransaction = Omit<
+  PrismaClient,
+  '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'
+>;
 
 // Import types matching the Prisma schema
 export enum ImportType {
@@ -11,14 +21,14 @@ export enum ImportType {
   SCOUT_SERVICE_LOG = 'SCOUT_SERVICE_LOG',
   SCOUT_MERIT_BADGE_HISTORY = 'SCOUT_MERIT_BADGE_HISTORY',
   SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS = 'SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS',
-  SCOUT_RANK_REQUIREMENTS = 'SCOUT_RANK_REQUIREMENTS'
+  SCOUT_RANK_REQUIREMENTS = 'SCOUT_RANK_REQUIREMENTS',
 }
 
 export enum ImportStatus {
   REQUESTED = 'REQUESTED',
   IN_PROGRESS = 'IN_PROGRESS',
   SUCCESSFUL = 'SUCCESSFUL',
-  FAILED = 'FAILED'
+  FAILED = 'FAILED',
 }
 
 export interface ImportResult {
@@ -40,11 +50,27 @@ const EXPECTED_COLUMNS: Record<ImportType, string[]> = {
   [ImportType.RANK_REQUIREMENTS]: ['Rank', 'Code', 'Requirement'],
   [ImportType.BADGE_REQUIREMENTS]: ['Merit Badge', 'Code', 'Requirement'],
   [ImportType.SCOUT_LIST]: ['Month', 'Name', 'Born', 'Patrol', 'BSA ID'],
-  [ImportType.SCOUT_RANK_REQUIREMENTS]: ['Scout', 'Age', 'Patrol', 'Current Rank', 'Rank', 'Code', 'Requirement', 'Date Earned'],
+  [ImportType.SCOUT_RANK_REQUIREMENTS]: [
+    'Scout',
+    'Age',
+    'Patrol',
+    'Current Rank',
+    'Rank',
+    'Code',
+    'Requirement',
+    'Date Earned',
+  ],
   [ImportType.SCOUT_MERIT_BADGE_HISTORY]: ['Scout', 'Merit Badge', 'Earned', 'Awarded'],
   [ImportType.SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS]: ['Scout', 'Merit Badge', 'Comment'],
-  [ImportType.SCOUT_SERVICE_LOG]: ['Name', 'Type', 'Date', 'Activity', 'Community Service', 'Conservation'],
-  [ImportType.SCOUT_LEADERSHIP_LOG]: ['Scout', 'Position', 'Patrol', 'Start', 'End', 'Comment']
+  [ImportType.SCOUT_SERVICE_LOG]: [
+    'Name',
+    'Type',
+    'Date',
+    'Activity',
+    'Community Service',
+    'Conservation',
+  ],
+  [ImportType.SCOUT_LEADERSHIP_LOG]: ['Scout', 'Position', 'Patrol', 'Start', 'End', 'Comment'],
 };
 
 /**
@@ -52,34 +78,34 @@ const EXPECTED_COLUMNS: Record<ImportType, string[]> = {
  */
 export function validateFile(filePath: string, dataType: ImportType): ValidationResult {
   const errors: string[] = [];
-  
+
   try {
     // Check if file exists
     if (!fs.existsSync(filePath)) {
       return {
         valid: false,
         errors: [`File not found: ${filePath}`],
-        columns: []
+        columns: [],
       };
     }
 
     // Read file content
     const fileContent = fs.readFileSync(filePath, 'utf-8');
-    
+
     // Parse CSV
-    let records: any[];
+    let records: CsvRecord[];
     try {
       records = parse(fileContent, {
         columns: true,
         skip_empty_lines: true,
         trim: true, // Trim whitespace from all values
-        bom: true // Handle UTF-8 BOM
+        bom: true, // Handle UTF-8 BOM
       });
-    } catch (parseError: any) {
+    } catch (parseError: CsvRecord) {
       return {
         valid: false,
         errors: [`CSV parsing error: ${parseError.message}`],
-        columns: []
+        columns: [],
       };
     }
 
@@ -88,7 +114,7 @@ export function validateFile(filePath: string, dataType: ImportType): Validation
       return {
         valid: false,
         errors: ['CSV file is empty or contains no data rows'],
-        columns: []
+        columns: [],
       };
     }
 
@@ -97,7 +123,7 @@ export function validateFile(filePath: string, dataType: ImportType): Validation
     const expectedColumns = EXPECTED_COLUMNS[dataType];
 
     // Check for missing columns
-    const missingColumns = expectedColumns.filter(col => !actualColumns.includes(col));
+    const missingColumns = expectedColumns.filter((col) => !actualColumns.includes(col));
     if (missingColumns.length > 0) {
       errors.push(`Missing required columns: ${missingColumns.join(', ')}`);
     }
@@ -113,13 +139,13 @@ export function validateFile(filePath: string, dataType: ImportType): Validation
     return {
       valid: errors.length === 0,
       errors,
-      columns: actualColumns
+      columns: actualColumns,
     };
-  } catch (error: any) {
+  } catch (error: CsvRecord) {
     return {
       valid: false,
       errors: [`Unexpected error during validation: ${error.message}`],
-      columns: []
+      columns: [],
     };
   }
 }
@@ -127,7 +153,7 @@ export function validateFile(filePath: string, dataType: ImportType): Validation
 /**
  * Validate data types and format for a single row
  */
-function validateRowData(row: any, dataType: ImportType, rowNumber: number): string[] {
+function validateRowData(row: CsvRecord, dataType: ImportType, rowNumber: number): string[] {
   const errors: string[] = [];
 
   switch (dataType) {
@@ -181,7 +207,11 @@ function validateRowData(row: any, dataType: ImportType, rowNumber: number): str
       if (!row.Scout || row.Scout.trim() === '') {
         errors.push(`Row ${rowNumber}: Scout is required`);
       }
-      if (row['Date Earned'] && row['Date Earned'].trim() !== '' && !isValidDate(row['Date Earned'])) {
+      if (
+        row['Date Earned'] &&
+        row['Date Earned'].trim() !== '' &&
+        !isValidDate(row['Date Earned'])
+      ) {
         errors.push(`Row ${rowNumber}: Date Earned must be a valid date`);
       }
       break;
@@ -263,19 +293,54 @@ function parseDate(dateString: string): Date | null {
   if (!dateString || dateString.trim() === '') {
     return null;
   }
-  
-  // Try to parse as YYYY-MM-DD format (common in CSV exports)
-  const match = dateString.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (match) {
-    const year = parseInt(match[1], 10);
-    const month = parseInt(match[2], 10) - 1; // Month is 0-indexed
-    const day = parseInt(match[3], 10);
-    return new Date(year, month, day);
+
+  const trimmed = dateString.trim();
+
+  // Reject non-date strings (e.g., "Date of Birth Unknown", text descriptions)
+  // A valid date should start with a digit or be in a recognizable format
+  if (!/^\d/.test(trimmed)) {
+    return null;
   }
-  
-  // Fallback to standard Date parsing
-  const date = new Date(dateString);
-  return isNaN(date.getTime()) ? null : date;
+
+  // Try to parse as YYYY-MM-DD format (common in CSV exports)
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const year = parseInt(isoMatch[1], 10);
+    const month = parseInt(isoMatch[2], 10) - 1; // Month is 0-indexed
+    const day = parseInt(isoMatch[3], 10);
+    // Validate the date components are reasonable
+    if (year >= 1900 && year <= 2100 && month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+      return new Date(year, month, day);
+    }
+    return null;
+  }
+
+  // Try to parse as M/DD/YYYY or MM/DD/YYYY format (TroopWebHost format)
+  const usMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (usMatch) {
+    const month = parseInt(usMatch[1], 10) - 1; // Month is 0-indexed
+    const day = parseInt(usMatch[2], 10);
+    const year = parseInt(usMatch[3], 10);
+    // Validate the date components are reasonable
+    if (year >= 1900 && year <= 2100 && month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+      return new Date(year, month, day);
+    }
+    return null;
+  }
+
+  // Fallback to standard Date parsing, but validate the result
+  const date = new Date(trimmed);
+  if (isNaN(date.getTime())) {
+    return null;
+  }
+
+  // Reject dates that are clearly invalid (before 1900 or after 2100)
+  const year = date.getFullYear();
+  if (year < 1900 || year > 2100) {
+    return null;
+  }
+
+  return date;
 }
 
 /**
@@ -285,10 +350,10 @@ function parseDate(dateString: string): Date | null {
  */
 function normalizeScoutName(name: string): string {
   if (!name) return '';
-  
+
   // Trim and lowercase
-  let normalized = name.trim().toLowerCase();
-  
+  const normalized = name.trim().toLowerCase();
+
   // Extract "Last, First" part (ignore middle initials)
   // Format is typically "Last, First Middle" or "Last, First M"
   // We want to match on just "Last, First"
@@ -303,7 +368,7 @@ function normalizeScoutName(name: string): string {
       return normalized.substring(0, commaIndex) + ', ' + firstNameParts[0];
     }
   }
-  
+
   return normalized;
 }
 
@@ -313,7 +378,7 @@ function normalizeScoutName(name: string): string {
  */
 function normalizeBadgeName(name: string): string {
   if (!name) return '';
-  
+
   // Remove leading asterisks (Eagle-required marker from TroopWebHost)
   return name.replace(/^\*+/, '').trim();
 }
@@ -322,43 +387,46 @@ function normalizeBadgeName(name: string): string {
  * Find a scout by name
  * Uses case-insensitive matching on the trimmed name
  */
-async function findScoutByName(tx: any, name: string): Promise<any> {
+async function findScoutByName(
+  tx: PrismaTransaction,
+  name: string
+): Promise<Prisma.ScoutGetPayload<object> | null> {
   if (!name) return null;
-  
+
   // CSV parser already trims, but trim again for safety
   const trimmedName = name.trim();
-  
+
   // First try exact match (case-sensitive)
-  let scout = await tx.scout.findFirst({
-    where: { name: trimmedName }
+  const scout = await tx.scout.findFirst({
+    where: { name: trimmedName },
   });
-  
+
   if (scout) return scout;
-  
+
   // Try case-insensitive matching
   const allScouts = await tx.scout.findMany();
   const normalizedSearchName = normalizeScoutName(trimmedName);
-  
+
   for (const s of allScouts) {
     if (normalizeScoutName(s.name) === normalizedSearchName) {
       return s;
     }
   }
-  
+
   return null;
 }
 
 export class ImportService {
   // Cache for scout lookups to avoid repeated database queries
-  private scoutCache: Map<string, any> | null = null;
-  
+  private scoutCache: Map<string, Prisma.ScoutGetPayload<object>> | null = null;
+
   /**
    * Build a cache of all scouts for fast lookups
    */
-  private async buildScoutCache(tx: any): Promise<void> {
+  private async buildScoutCache(tx: CsvRecord): Promise<void> {
     const allScouts = await tx.scout.findMany();
     this.scoutCache = new Map();
-    
+
     for (const scout of allScouts) {
       // Store by exact name
       this.scoutCache.set(scout.name, scout);
@@ -367,36 +435,36 @@ export class ImportService {
       this.scoutCache.set(normalized, scout);
     }
   }
-  
+
   /**
    * Find a scout by name using the cache
    */
-  private findScoutInCache(name: string): any | null {
+  private findScoutInCache(name: string): Prisma.ScoutGetPayload<object> | null {
     if (!this.scoutCache) return null;
-    
+
     const trimmedName = name.trim();
-    
+
     // Try exact match
     if (this.scoutCache.has(trimmedName)) {
       return this.scoutCache.get(trimmedName);
     }
-    
+
     // Try normalized match
     const normalized = normalizeScoutName(trimmedName);
     if (this.scoutCache.has(normalized)) {
       return this.scoutCache.get(normalized);
     }
-    
+
     return null;
   }
-  
+
   /**
    * Clear the scout cache
    */
   private clearScoutCache(): void {
     this.scoutCache = null;
   }
-  
+
   /**
    * Import a CSV file of the specified type
    */
@@ -416,8 +484,8 @@ export class ImportService {
         filename: filePath.split('/').pop() || filePath,
         columns: null,
         successfulRows: 0,
-        failedRows: 0
-      }
+        failedRows: 0,
+      },
     });
 
     try {
@@ -427,8 +495,8 @@ export class ImportService {
           where: { id: importRecord.id },
           data: {
             status: ImportStatus.FAILED,
-            failedRows: 1
-          }
+            failedRows: 1,
+          },
         });
 
         return {
@@ -436,28 +504,28 @@ export class ImportService {
           recordsImported: 0,
           recordsFailed: 1,
           errors: [`File not found: ${filePath}`],
-          timestamp: startTime
+          timestamp: startTime,
         };
       }
 
       // Read and parse CSV
       const fileContent = fs.readFileSync(filePath, 'utf-8');
-      let records: any[];
-      
+      let records: CsvRecord[];
+
       try {
         records = parse(fileContent, {
           columns: true,
           skip_empty_lines: true,
           trim: true,
-          bom: true
+          bom: true,
         });
-      } catch (parseError: any) {
+      } catch (parseError: CsvRecord) {
         await prisma.import.update({
           where: { id: importRecord.id },
           data: {
             status: ImportStatus.FAILED,
-            failedRows: 1
-          }
+            failedRows: 1,
+          },
         });
 
         return {
@@ -465,7 +533,7 @@ export class ImportService {
           recordsImported: 0,
           recordsFailed: 1,
           errors: [`CSV parsing error: ${parseError.message}`],
-          timestamp: startTime
+          timestamp: startTime,
         };
       }
 
@@ -474,8 +542,8 @@ export class ImportService {
           where: { id: importRecord.id },
           data: {
             status: ImportStatus.FAILED,
-            failedRows: 1
-          }
+            failedRows: 1,
+          },
         });
 
         return {
@@ -483,7 +551,7 @@ export class ImportService {
           recordsImported: 0,
           recordsFailed: 1,
           errors: ['CSV file is empty or contains no data rows'],
-          timestamp: startTime
+          timestamp: startTime,
         };
       }
 
@@ -491,50 +559,55 @@ export class ImportService {
       const columns = Object.keys(records[0]);
 
       // Import data within a transaction
-      await prisma.$transaction(async (tx) => {
-        // Delete existing data of this type
-        await this.deleteExistingData(tx, dataType);
+      await prisma.$transaction(
+        async (tx) => {
+          // Delete existing data of this type
+          await this.deleteExistingData(tx, dataType);
 
-        // Build scout cache for imports that need it
-        if ([
-          ImportType.SCOUT_RANK_REQUIREMENTS,
-          ImportType.SCOUT_MERIT_BADGE_HISTORY,
-          ImportType.SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS,
-          ImportType.SCOUT_SERVICE_LOG,
-          ImportType.SCOUT_LEADERSHIP_LOG
-        ].includes(dataType)) {
-          await this.buildScoutCache(tx);
-        }
-
-        // Import new data - continue even if some records fail
-        for (let i = 0; i < records.length; i++) {
-          try {
-            await this.importRecord(tx, records[i], dataType);
-            recordsImported++;
-          } catch (error: any) {
-            recordsFailed++;
-            errors.push(`Row ${i + 2}: ${error.message}`);
+          // Build scout cache for imports that need it
+          if (
+            [
+              ImportType.SCOUT_RANK_REQUIREMENTS,
+              ImportType.SCOUT_MERIT_BADGE_HISTORY,
+              ImportType.SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS,
+              ImportType.SCOUT_SERVICE_LOG,
+              ImportType.SCOUT_LEADERSHIP_LOG,
+            ].includes(dataType)
+          ) {
+            await this.buildScoutCache(tx);
           }
+
+          // Import new data - continue even if some records fail
+          for (let i = 0; i < records.length; i++) {
+            try {
+              await this.importRecord(tx, records[i], dataType);
+              recordsImported++;
+            } catch (error: CsvRecord) {
+              recordsFailed++;
+              errors.push(`Row ${i + 2}: ${error.message}`);
+            }
+          }
+
+          // Clear cache after transaction
+          this.clearScoutCache();
+        },
+        {
+          timeout: 300000, // 5 minutes timeout for large imports
         }
-        
-        // Clear cache after transaction
-        this.clearScoutCache();
-      }, {
-        timeout: 300000 // 5 minutes timeout for large imports
-      });
+      );
 
       // Update import record with results
       // Consider it successful if at least one record was imported
       const isSuccessful = recordsImported > 0;
-      
+
       await prisma.import.update({
         where: { id: importRecord.id },
         data: {
           status: isSuccessful ? ImportStatus.SUCCESSFUL : ImportStatus.FAILED,
           successfulRows: recordsImported,
           failedRows: recordsFailed,
-          columns: JSON.stringify(columns)
-        }
+          columns: JSON.stringify(columns),
+        },
       });
 
       return {
@@ -542,16 +615,16 @@ export class ImportService {
         recordsImported,
         recordsFailed,
         errors,
-        timestamp: startTime
+        timestamp: startTime,
       };
-    } catch (error: any) {
+    } catch (error: CsvRecord) {
       // Update import record as failed
       await prisma.import.update({
         where: { id: importRecord.id },
         data: {
           status: ImportStatus.FAILED,
-          failedRows: recordsFailed || 1
-        }
+          failedRows: recordsFailed || 1,
+        },
       });
 
       return {
@@ -559,7 +632,7 @@ export class ImportService {
         recordsImported,
         recordsFailed: recordsFailed || 1,
         errors: [...errors, `Import failed: ${error.message}`],
-        timestamp: startTime
+        timestamp: startTime,
       };
     }
   }
@@ -584,28 +657,28 @@ export class ImportService {
           recordsImported: 0,
           recordsFailed: 1,
           errors: [`File not found: ${filePath}`],
-          timestamp: startTime
+          timestamp: startTime,
         };
       }
 
       // Read and parse CSV
       const fileContent = fs.readFileSync(filePath, 'utf-8');
-      let records: any[];
-      
+      let records: CsvRecord[];
+
       try {
         records = parse(fileContent, {
           columns: true,
           skip_empty_lines: true,
           trim: true,
-          bom: true
+          bom: true,
         });
-      } catch (parseError: any) {
+      } catch (parseError: CsvRecord) {
         return {
           success: false,
           recordsImported: 0,
           recordsFailed: 1,
           errors: [`CSV parsing error: ${parseError.message}`],
-          timestamp: startTime
+          timestamp: startTime,
         };
       }
 
@@ -615,15 +688,15 @@ export class ImportService {
           recordsImported: 0,
           recordsFailed: 1,
           errors: ['CSV file is empty or contains no data rows'],
-          timestamp: startTime
+          timestamp: startTime,
         };
       }
 
       // Import data within a transaction
       await prisma.$transaction(async (tx) => {
         // Group records by badge name (in case file contains multiple badges)
-        const badgeGroups = new Map<string, any[]>();
-        
+        const badgeGroups = new Map<string, CsvRecord[]>();
+
         for (const record of records) {
           const badgeName = normalizeBadgeName(record['Merit Badge']);
           if (!badgeName) {
@@ -631,7 +704,7 @@ export class ImportService {
             errors.push(`Row missing Merit Badge name`);
             continue;
           }
-          
+
           if (!badgeGroups.has(badgeName)) {
             badgeGroups.set(badgeName, []);
           }
@@ -645,21 +718,21 @@ export class ImportService {
             where: { name: badgeName },
             create: {
               name: badgeName,
-              type: 'BADGE'
+              type: 'BADGE',
             },
-            update: {}
+            update: {},
           });
 
           // Import requirements for this badge
           for (let i = 0; i < badgeRecords.length; i++) {
             try {
               const record = badgeRecords[i];
-              
+
               // Normalize the code: remove trailing periods and strip leading zeros
               // CSV parser already trims whitespace
               let code = record.Code?.replace(/\.$/, '');
               code = code?.replace(/^0+/, '');
-              
+
               // Create the requirement
               await tx.requirement.create({
                 data: {
@@ -668,12 +741,12 @@ export class ImportService {
                   awardName: award.name,
                   code: code,
                   description: record.Requirement,
-                  minDays: 0 // Merit badges don't have time requirements
-                }
+                  minDays: 0, // Merit badges don't have time requirements
+                },
               });
-              
+
               recordsImported++;
-            } catch (error: any) {
+            } catch (error: CsvRecord) {
               recordsFailed++;
               errors.push(`Row for ${badgeName}: ${error.message}`);
             }
@@ -686,15 +759,15 @@ export class ImportService {
         recordsImported,
         recordsFailed,
         errors,
-        timestamp: startTime
+        timestamp: startTime,
       };
-    } catch (error: any) {
+    } catch (error: CsvRecord) {
       return {
         success: false,
         recordsImported,
         recordsFailed: recordsFailed || 1,
         errors: [...errors, `Import failed: ${error.message}`],
-        timestamp: startTime
+        timestamp: startTime,
       };
     }
   }
@@ -702,22 +775,22 @@ export class ImportService {
   /**
    * Delete existing data of the specified type
    */
-  private async deleteExistingData(tx: any, dataType: ImportType): Promise<void> {
+  private async deleteExistingData(tx: PrismaTransaction, dataType: ImportType): Promise<void> {
     switch (dataType) {
       case ImportType.RANK_REQUIREMENTS:
         // Delete rank requirements (cascade will handle scout requirements)
         await tx.requirement.deleteMany({
           where: {
             award: {
-              type: 'RANK'
-            }
-          }
+              type: 'RANK',
+            },
+          },
         });
         // Delete rank awards
         await tx.award.deleteMany({
           where: {
-            type: 'RANK'
-          }
+            type: 'RANK',
+          },
         });
         break;
 
@@ -726,15 +799,15 @@ export class ImportService {
         await tx.requirement.deleteMany({
           where: {
             award: {
-              type: 'BADGE'
-            }
-          }
+              type: 'BADGE',
+            },
+          },
         });
         // Delete badge awards
         await tx.award.deleteMany({
           where: {
-            type: 'BADGE'
-          }
+            type: 'BADGE',
+          },
         });
         break;
 
@@ -759,8 +832,8 @@ export class ImportService {
         // So this import is the source of truth for badge requirements
         await tx.scoutRequirement.deleteMany({
           where: {
-            awardType: 'BADGE'
-          }
+            awardType: 'BADGE',
+          },
         });
         break;
 
@@ -779,7 +852,11 @@ export class ImportService {
   /**
    * Import a single record based on type
    */
-  private async importRecord(tx: any, record: any, dataType: ImportType): Promise<void> {
+  private async importRecord(
+    tx: PrismaTransaction,
+    record: CsvRecord,
+    dataType: ImportType
+  ): Promise<void> {
     switch (dataType) {
       case ImportType.RANK_REQUIREMENTS:
         await this.importRankRequirement(tx, record);
@@ -815,7 +892,7 @@ export class ImportService {
     }
   }
 
-  private async importRankRequirement(tx: any, record: any): Promise<void> {
+  private async importRankRequirement(tx: PrismaTransaction, record: CsvRecord): Promise<void> {
     // Validate required fields
     if (!record.Rank || record.Rank.trim() === '') {
       throw new Error('Rank is required');
@@ -826,15 +903,15 @@ export class ImportService {
     if (!record.Requirement || record.Requirement.trim() === '') {
       throw new Error('Requirement is required');
     }
-    
+
     // Create or get the rank award
     const award = await tx.award.upsert({
       where: { name: record.Rank },
       create: {
         name: record.Rank,
-        type: 'RANK'
+        type: 'RANK',
       },
-      update: {}
+      update: {},
     });
 
     // Normalize the code: remove trailing periods and strip leading zeros
@@ -851,35 +928,38 @@ export class ImportService {
         awardName: award.name,
         code: code,
         description: record.Requirement,
-        minDays: parseInt(record.MinDays) || 0
-      }
+        minDays: parseInt(record.MinDays) || 0,
+      },
     });
   }
 
-  private async importBadgeRequirement(_tx: any, _record: any): Promise<void> {
+  private async importBadgeRequirement(_tx: PrismaTransaction, _record: CsvRecord): Promise<void> {
     // This function is deprecated and should not be used
     // Use importBadgeFile instead which properly handles badge names from filenames
     throw new Error('importBadgeRequirement is deprecated - use importBadgeFile instead');
   }
 
-  private async importScout(tx: any, record: any): Promise<void> {
+  private async importScout(tx: PrismaTransaction, record: CsvRecord): Promise<void> {
     const birthDate = parseDate(record.Born);
     // Allow null birthdate - some scouts may not have this information
     // CSV parser already trims whitespace
-    
+
     await tx.scout.create({
       data: {
         name: record.Name,
         patrol: record.Patrol || null,
-        birthDate
-      }
+        birthDate,
+      },
     });
   }
 
-  private async importScoutRankRequirement(tx: any, record: any): Promise<void> {
+  private async importScoutRankRequirement(
+    tx: PrismaTransaction,
+    record: CsvRecord
+  ): Promise<void> {
     // Find the scout by name using cache
     let scout = this.findScoutInCache(record.Scout);
-    
+
     // Fallback to database lookup if not in cache
     if (!scout) {
       scout = await findScoutByName(tx, record.Scout);
@@ -891,7 +971,7 @@ export class ImportService {
 
     // Find the requirement
     const award = await tx.award.findFirst({
-      where: { name: record.Rank, type: 'RANK' }
+      where: { name: record.Rank, type: 'RANK' },
     });
 
     if (!award) {
@@ -905,12 +985,12 @@ export class ImportService {
     let code = record.Code?.replace(/\.$/, '');
     // Remove leading zeros from the numeric part (e.g., "09" -> "9", "02.f" -> "2.f")
     code = code?.replace(/^0+/, '');
-    
+
     const requirement = await tx.requirement.findFirst({
       where: {
         awardId: award.id,
-        code: code
-      }
+        code: code,
+      },
     });
 
     if (!requirement) {
@@ -919,13 +999,13 @@ export class ImportService {
 
     // Create or update scout requirement
     const completedDate = parseDate(record['Date Earned']);
-    
+
     await tx.scoutRequirement.upsert({
       where: {
         scoutId_requirementId: {
           scoutId: scout.id,
-          requirementId: requirement.id
-        }
+          requirementId: requirement.id,
+        },
       },
       create: {
         scoutId: scout.id,
@@ -934,49 +1014,54 @@ export class ImportService {
         awardType: award.type,
         awardName: award.name,
         code: requirement.code,
-        completedDate
+        completedDate,
       },
       update: {
         scoutName: scout.name,
         awardType: award.type,
         awardName: award.name,
         code: requirement.code,
-        completedDate
-      }
+        completedDate,
+      },
     });
 
     // If this is a "Board of Review" requirement and it's completed, update the scout's current rank
     // Board of Review requirements indicate rank completion
     if (completedDate && requirement.description?.toLowerCase().includes('board of review')) {
-      console.log(`Found completed board of review for ${scout.name}: ${award.name} on ${completedDate}`);
-      
+      console.log(
+        `Found completed board of review for ${scout.name}: ${award.name} on ${completedDate}`
+      );
+
       // Check if this is the most recent board of review for this scout
       const allBoardOfReviews = await tx.scoutRequirement.findMany({
         where: {
           scoutId: scout.id,
-          completedDate: { not: null }
+          completedDate: { not: null },
         },
         include: {
           requirement: {
             include: {
-              award: true
-            }
-          }
-        }
+              award: true,
+            },
+          },
+        },
       });
 
       // Filter to only board of review requirements
-      const boardOfReviews = allBoardOfReviews.filter((sr: any) => 
+      const boardOfReviews = allBoardOfReviews.filter((sr: CsvRecord) =>
         sr.requirement.description?.toLowerCase().includes('board of review')
       );
 
       // Find the most recent one
-      const mostRecent = boardOfReviews.reduce((latest: any, current: any) => {
-        if (!latest || new Date(current.completedDate) > new Date(latest.completedDate)) {
-          return current;
-        }
-        return latest;
-      }, null);
+      const mostRecent = boardOfReviews.reduce(
+        (latest: (typeof boardOfReviews)[0] | null, current) => {
+          if (!latest || new Date(current.completedDate) > new Date(latest.completedDate)) {
+            return current;
+          }
+          return latest;
+        },
+        null
+      );
 
       // If this is the most recent board of review, update the scout's current rank
       if (mostRecent && mostRecent.requirementId === requirement.id) {
@@ -985,17 +1070,20 @@ export class ImportService {
           where: { id: scout.id },
           data: {
             currentRank: award.name,
-            currentRankDate: completedDate
-          }
+            currentRankDate: completedDate,
+          },
         });
       }
     }
   }
 
-  private async importScoutMeritBadgeHistory(tx: any, record: any): Promise<void> {
+  private async importScoutMeritBadgeHistory(
+    tx: PrismaTransaction,
+    record: CsvRecord
+  ): Promise<void> {
     // Find the scout by name using cache
     let scout = this.findScoutInCache(record.Scout);
-    
+
     // Fallback to database lookup if not in cache
     if (!scout) {
       scout = await findScoutByName(tx, record.Scout);
@@ -1013,20 +1101,20 @@ export class ImportService {
       where: { name: badgeName },
       create: {
         name: badgeName,
-        type: 'BADGE'
+        type: 'BADGE',
       },
-      update: {}
+      update: {},
     });
 
     // Create or update scout award
     const earnedDate = parseDate(record.Earned);
-    
+
     await tx.scoutAward.upsert({
       where: {
         scoutId_awardId: {
           scoutId: scout.id,
-          awardId: award.id
-        }
+          awardId: award.id,
+        },
       },
       create: {
         scoutId: scout.id,
@@ -1034,23 +1122,26 @@ export class ImportService {
         awardId: award.id,
         awardType: award.type,
         awardName: award.name,
-        earnedDate
+        earnedDate,
       },
       update: {
         scoutName: scout.name,
         awardType: award.type,
         awardName: award.name,
-        earnedDate
-      }
+        earnedDate,
+      },
     });
   }
 
-  private async importScoutMeritBadgeUncompletedRequirement(tx: any, record: any): Promise<void> {
+  private async importScoutMeritBadgeUncompletedRequirement(
+    tx: PrismaTransaction,
+    record: CsvRecord
+  ): Promise<void> {
     // This data represents in-progress merit badges with specific uncompleted requirements
-    
+
     // Find the scout by name using cache
     let scout = this.findScoutInCache(record.Scout);
-    
+
     // Fallback to database lookup if not in cache
     if (!scout) {
       scout = await findScoutByName(tx, record.Scout);
@@ -1068,9 +1159,9 @@ export class ImportService {
       where: { name: badgeName },
       create: {
         name: badgeName,
-        type: 'BADGE'
+        type: 'BADGE',
       },
-      update: {}
+      update: {},
     });
 
     // Create scout award without earned date (in progress)
@@ -1078,8 +1169,8 @@ export class ImportService {
       where: {
         scoutId_awardId: {
           scoutId: scout.id,
-          awardId: award.id
-        }
+          awardId: award.id,
+        },
       },
       create: {
         scoutId: scout.id,
@@ -1087,13 +1178,13 @@ export class ImportService {
         awardId: award.id,
         awardType: award.type,
         awardName: award.name,
-        earnedDate: null
+        earnedDate: null,
       },
       update: {
         scoutName: scout.name,
         awardType: award.type,
-        awardName: award.name
-      }
+        awardName: award.name,
+      },
     });
 
     // If there's a specific requirement code, create an uncompleted requirement record
@@ -1106,8 +1197,8 @@ export class ImportService {
       const requirement = await tx.requirement.findFirst({
         where: {
           awardId: award.id,
-          code: code
-        }
+          code: code,
+        },
       });
 
       if (requirement) {
@@ -1116,8 +1207,8 @@ export class ImportService {
           where: {
             scoutId_requirementId: {
               scoutId: scout.id,
-              requirementId: requirement.id
-            }
+              requirementId: requirement.id,
+            },
           },
           create: {
             scoutId: scout.id,
@@ -1126,25 +1217,25 @@ export class ImportService {
             awardType: award.type,
             awardName: award.name,
             code: requirement.code,
-            completedDate: null
+            completedDate: null,
           },
           update: {
             scoutName: scout.name,
             awardType: award.type,
             awardName: award.name,
             code: requirement.code,
-            completedDate: null
-          }
+            completedDate: null,
+          },
         });
       }
       // If requirement not found, silently skip (might be a custom requirement or outdated code)
     }
   }
 
-  private async importScoutServiceLog(tx: any, record: any): Promise<void> {
+  private async importScoutServiceLog(tx: PrismaTransaction, record: CsvRecord): Promise<void> {
     // Find the scout by name using cache
     let scout = this.findScoutInCache(record.Name);
-    
+
     // Fallback to database lookup if not in cache
     if (!scout) {
       scout = await findScoutByName(tx, record.Name);
@@ -1171,8 +1262,8 @@ export class ImportService {
           activityName: record.Activity || 'Community Service',
           activityDate,
           hourCount: communityService,
-          isConservation: false
-        }
+          isConservation: false,
+        },
       });
     }
 
@@ -1185,16 +1276,16 @@ export class ImportService {
           activityName: record.Activity || 'Conservation',
           activityDate,
           hourCount: conservation,
-          isConservation: true
-        }
+          isConservation: true,
+        },
       });
     }
   }
 
-  private async importScoutLeadershipLog(tx: any, record: any): Promise<void> {
+  private async importScoutLeadershipLog(tx: PrismaTransaction, record: CsvRecord): Promise<void> {
     // Find the scout by name using cache
     let scout = this.findScoutInCache(record.Scout);
-    
+
     // Fallback to database lookup if not in cache
     if (!scout) {
       scout = await findScoutByName(tx, record.Scout);
@@ -1218,36 +1309,36 @@ export class ImportService {
         positionName: record.Position,
         startDate,
         endDate,
-        comment: record.Comment || null
-      }
+        comment: record.Comment || null,
+      },
     });
   }
 
   /**
    * Get import history
    */
-  async getImportHistory(): Promise<any[]> {
+  async getImportHistory(): Promise<Prisma.ImportGetPayload<object>[]> {
     const prisma = getPrismaClient();
     return await prisma.import.findMany({
       orderBy: {
-        createdAt: 'desc'
-      }
+        createdAt: 'desc',
+      },
     });
   }
 
   /**
    * Get the most recent successful import for a specific data type
    */
-  async getLastImport(dataType: ImportType): Promise<any | null> {
+  async getLastImport(dataType: ImportType): Promise<Prisma.ImportGetPayload<object> | null> {
     const prisma = getPrismaClient();
     return await prisma.import.findFirst({
       where: {
         type: dataType,
-        status: ImportStatus.SUCCESSFUL
+        status: ImportStatus.SUCCESSFUL,
       },
       orderBy: {
-        createdAt: 'desc'
-      }
+        createdAt: 'desc',
+      },
     });
   }
 
@@ -1256,7 +1347,7 @@ export class ImportService {
    */
   async getDaysSinceLastImport(dataType: ImportType): Promise<number | null> {
     const lastImport = await this.getLastImport(dataType);
-    
+
     if (!lastImport) {
       return null;
     }
@@ -1265,7 +1356,7 @@ export class ImportService {
     const importDate = new Date(lastImport.createdAt);
     const diffTime = Math.abs(now.getTime() - importDate.getTime());
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    
+
     return diffDays;
   }
 
@@ -1274,12 +1365,11 @@ export class ImportService {
    */
   async getDataFreshness(): Promise<Record<ImportType, number | null>> {
     const freshness: Record<string, number | null> = {};
-    
+
     for (const type of Object.values(ImportType)) {
       freshness[type] = await this.getDaysSinceLastImport(type);
     }
-    
+
     return freshness as Record<ImportType, number | null>;
   }
 }
-

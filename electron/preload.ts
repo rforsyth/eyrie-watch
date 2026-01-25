@@ -10,30 +10,36 @@ try {
   contextBridge.exposeInMainWorld('electronAPI', {
     import: {
       selectFile: () => ipcRenderer.invoke('import:selectFile'),
-      importFile: (filePath: string, dataType: string) => 
+      importFile: (filePath: string, dataType: string) =>
         ipcRenderer.invoke('import:importFile', filePath, dataType),
       importReferenceData: (dataType: string) =>
         ipcRenderer.invoke('import:importReferenceData', dataType),
       getHistory: () => ipcRenderer.invoke('import:getHistory'),
-      getDataFreshness: () => ipcRenderer.invoke('import:getDataFreshness')
+      getDataFreshness: () => ipcRenderer.invoke('import:getDataFreshness'),
     },
     scouts: {
       getAll: () => ipcRenderer.invoke('scouts:getAll'),
       getById: (id: string) => ipcRenderer.invoke('scouts:getById', id),
-      getDetails: (id: string) => ipcRenderer.invoke('scouts:getDetails', id)
+      getDetails: (id: string) => ipcRenderer.invoke('scouts:getDetails', id),
     },
     meritBadges: {
-      getForScout: (scoutId: string) => ipcRenderer.invoke('meritBadges:getForScout', scoutId)
+      getForScout: (scoutId: string) => ipcRenderer.invoke('meritBadges:getForScout', scoutId),
+      getRequirements: (scoutId: string, badgeName: string) =>
+        ipcRenderer.invoke('meritBadges:getRequirements', scoutId, badgeName),
+    },
+    export: {
+      saveMarkdown: (content: string, defaultFilename: string) =>
+        ipcRenderer.invoke('export:saveMarkdown', content, defaultFilename),
     },
     summary: {
-      generate: (scoutId: string, detailLevel: string) => 
-        ipcRenderer.invoke('summary:generate', scoutId, detailLevel)
+      generate: (scoutId: string, detailLevel: string) =>
+        ipcRenderer.invoke('summary:generate', scoutId, detailLevel),
     },
     admin: {
-      clearDatabase: () => ipcRenderer.invoke('admin:clearDatabase')
-    }
+      clearDatabase: () => ipcRenderer.invoke('admin:clearDatabase'),
+    },
   });
-  
+
   console.log('=== PRELOAD SCRIPT COMPLETED SUCCESSFULLY ===');
 } catch (error) {
   console.error('=== PRELOAD SCRIPT ERROR ===', error);

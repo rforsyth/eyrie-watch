@@ -31,16 +31,19 @@ export default function AdministrationPage() {
         if (result.recordsFailed > 0) {
           showSuccess(
             `Imported ${result.recordsImported} records successfully. ` +
-            `${result.recordsFailed} records failed. Check console for details.`
+              `${result.recordsFailed} records failed. Check console for details.`
           );
           console.warn('Failed records:', result.errors);
         } else {
-          showSuccess(`Successfully imported ${result.recordsImported} ${dataType === 'rank' ? 'rank' : 'merit badge'} requirements`);
+          showSuccess(
+            `Successfully imported ${result.recordsImported} ${dataType === 'rank' ? 'rank' : 'merit badge'} requirements`
+          );
         }
       } else {
-        const errorMsg = result.recordsImported > 0
-          ? `Partial import: ${result.recordsImported} records imported, ${result.recordsFailed} failed`
-          : `Import failed: ${result.errors.slice(0, 3).join(', ')}${result.errors.length > 3 ? '...' : ''}`;
+        const errorMsg =
+          result.recordsImported > 0
+            ? `Partial import: ${result.recordsImported} records imported, ${result.recordsFailed} failed`
+            : `Import failed: ${result.errors.slice(0, 3).join(', ')}${result.errors.length > 3 ? '...' : ''}`;
         setError(errorMsg);
         showError(errorMsg);
         if (result.errors.length > 0) {
@@ -68,9 +71,9 @@ export default function AdministrationPage() {
 
       // Clear the database
       await window.electronAPI.admin.clearDatabase();
-      
+
       showSuccess('Database cleared successfully');
-      
+
       // Redirect to data import page after a short delay
       setTimeout(() => {
         navigate('/data');
@@ -88,7 +91,7 @@ export default function AdministrationPage() {
     <div className="space-y-6">
       {/* Toast notifications */}
       <div className="fixed top-4 right-4 z-50 flex flex-col gap-2">
-        {toasts.map(toast => (
+        {toasts.map((toast) => (
           <Toast
             key={toast.id}
             message={toast.message}
@@ -100,19 +103,15 @@ export default function AdministrationPage() {
 
       {(loading || importLoading) && <LoadingSpinner />}
 
-      {error && (
-        <ErrorMessage 
-          message={error} 
-          onDismiss={() => setError(null)}
-        />
-      )}
+      {error && <ErrorMessage message={error} onDismiss={() => setError(null)} />}
 
       <div className="space-y-6">
         <div className="space-y-4">
           <div>
             <h3 className="text-lg font-bold">Reference Data</h3>
             <p className="text-sm text-muted mt-1">
-              Import reference data for rank and merit badge requirements. This data is packaged with the application.
+              Import reference data for rank and merit badge requirements. This data is packaged
+              with the application.
             </p>
           </div>
 
@@ -121,9 +120,11 @@ export default function AdministrationPage() {
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border">
                 <div className="flex-1">
                   <h4 className="font-semibold text-sm">Rank Requirements</h4>
-                  <p className="text-sm text-muted mt-1">Import the official BSA rank requirements (Scout through Eagle)</p>
+                  <p className="text-sm text-muted mt-1">
+                    Import the official BSA rank requirements (Scout through Eagle)
+                  </p>
                 </div>
-                <Button 
+                <Button
                   onClick={() => handleImportReferenceData('rank')}
                   disabled={loading || importLoading !== null}
                   variant="primary"
@@ -135,9 +136,11 @@ export default function AdministrationPage() {
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div className="flex-1">
                   <h4 className="font-semibold text-sm">Merit Badge Requirements</h4>
-                  <p className="text-sm text-muted mt-1">Import all Eagle-required merit badge requirements</p>
+                  <p className="text-sm text-muted mt-1">
+                    Import all Eagle-required merit badge requirements
+                  </p>
                 </div>
-                <Button 
+                <Button
                   onClick={() => handleImportReferenceData('badge')}
                   disabled={loading || importLoading !== null}
                   variant="primary"
@@ -153,7 +156,8 @@ export default function AdministrationPage() {
           <div>
             <h3 className="text-lg font-bold">Database Management</h3>
             <p className="text-sm text-muted mt-1">
-              Manage your application database. Use these tools carefully as some actions cannot be undone.
+              Manage your application database. Use these tools carefully as some actions cannot be
+              undone.
             </p>
           </div>
 
@@ -161,10 +165,11 @@ export default function AdministrationPage() {
             <CardContent className="space-y-3">
               <h4 className="font-semibold text-sm text-danger">⚠️ Danger Zone</h4>
               <p className="text-sm text-danger/90">
-                Clearing the database will remove all imported data including scouts, ranks, merit badges, 
-                service hours, and leadership positions. You will need to re-import all data.
+                Clearing the database will remove all imported data including scouts, ranks, merit
+                badges, service hours, and leadership positions. You will need to re-import all
+                data.
               </p>
-              <Button 
+              <Button
                 onClick={() => setShowConfirmDialog(true)}
                 disabled={loading}
                 variant="danger"
@@ -198,33 +203,28 @@ export default function AdministrationPage() {
 
       {/* Confirmation Dialog */}
       {showConfirmDialog && (
-        <div 
+        <div
           className="fixed inset-0 bg-text/50 flex items-center justify-center z-50 p-4"
           onClick={() => setShowConfirmDialog(false)}
         >
-          <div 
+          <div
             className="bg-surface rounded-xl border border-border shadow-soft max-w-md w-full p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-bold text-danger">⚠️ Confirm Database Clear</h3>
             <p className="text-sm">
-              Are you sure you want to clear all data from the database? 
-              This action cannot be undone.
+              Are you sure you want to clear all data from the database? This action cannot be
+              undone.
             </p>
             <p className="text-sm text-danger font-medium">
-              All scouts, ranks, merit badges, service hours, and leadership positions will be permanently deleted.
+              All scouts, ranks, merit badges, service hours, and leadership positions will be
+              permanently deleted.
             </p>
             <div className="flex gap-3 justify-end pt-2">
-              <Button 
-                onClick={() => setShowConfirmDialog(false)}
-                variant="secondary"
-              >
+              <Button onClick={() => setShowConfirmDialog(false)} variant="secondary">
                 Cancel
               </Button>
-              <Button 
-                onClick={handleClearDatabase}
-                variant="danger"
-              >
+              <Button onClick={handleClearDatabase} variant="danger">
                 Yes, Clear All Data
               </Button>
             </div>

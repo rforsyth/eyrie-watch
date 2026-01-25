@@ -29,15 +29,17 @@ export default function ScoutDetailsPage() {
     try {
       setLoading(true);
       setError(null);
-      
+
       if (!window.electronAPI) {
         throw new Error('Application not properly initialized. Please restart the application.');
       }
-      
+
       const scoutDetails = await window.electronAPI.scouts.getDetails(id);
       setDetails(scoutDetails);
     } catch (err) {
-      setError(`Failed to load scout details: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      setError(
+        `Failed to load scout details: ${err instanceof Error ? err.message : 'Unknown error'}`
+      );
     } finally {
       setLoading(false);
     }
@@ -45,14 +47,14 @@ export default function ScoutDetailsPage() {
 
   const handleGenerateSummary = async () => {
     if (!scoutId) return;
-    
+
     try {
       setGeneratingSummary(true);
-      
+
       if (!window.electronAPI) {
         throw new Error('Application not properly initialized. Please restart the application.');
       }
-      
+
       const summaryText = await window.electronAPI.summary.generate(scoutId, detailLevel);
       setSummary(summaryText);
       showSuccess('Status summary generated successfully');
@@ -75,7 +77,7 @@ export default function ScoutDetailsPage() {
     return new Date(date).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
-      day: 'numeric'
+      day: 'numeric',
     });
   };
 
@@ -86,10 +88,7 @@ export default function ScoutDetailsPage() {
   if (error && !details) {
     return (
       <div className="space-y-4">
-        <ErrorMessage 
-          message={error}
-          onRetry={() => scoutId && loadScoutDetails(scoutId)}
-        />
+        <ErrorMessage message={error} onRetry={() => scoutId && loadScoutDetails(scoutId)} />
         <Button variant="secondary" onClick={() => navigate('/')}>
           Back to Scout List
         </Button>
@@ -100,9 +99,7 @@ export default function ScoutDetailsPage() {
   if (!details) {
     return (
       <div className="space-y-4">
-        <ErrorMessage 
-          message="Scout not found"
-        />
+        <ErrorMessage message="Scout not found" />
         <Button variant="secondary" onClick={() => navigate('/')}>
           Back to Scout List
         </Button>
@@ -114,7 +111,7 @@ export default function ScoutDetailsPage() {
     <div className="space-y-4">
       {/* Toast notifications */}
       <div className="fixed top-4 right-4 z-50 space-y-2">
-        {toasts.map(toast => (
+        {toasts.map((toast) => (
           <Toast
             key={toast.id}
             message={toast.message}
@@ -124,13 +121,8 @@ export default function ScoutDetailsPage() {
         ))}
       </div>
 
-      {error && (
-        <ErrorMessage 
-          message={error}
-          onDismiss={() => setError(null)}
-        />
-      )}
-      
+      {error && <ErrorMessage message={error} onDismiss={() => setError(null)} />}
+
       <div className="flex items-center justify-between">
         <Button variant="secondary" onClick={() => navigate('/')}>
           ← Back to Scout List
@@ -149,12 +141,18 @@ export default function ScoutDetailsPage() {
                 <span className="text-sm font-medium">{details.currentRank}</span>
               </div>
               <div className="flex justify-between items-center">
+                <span className="text-sm text-muted">Rank Earned:</span>
+                <span className="text-sm font-medium">{formatDate(details.currentRankDate)}</span>
+              </div>
+              <div className="flex justify-between items-center">
                 <span className="text-sm text-muted">Age:</span>
                 <span className="text-sm font-medium">{details.age} years</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted">Time to 18:</span>
-                <span className={`text-sm font-medium ${details.daysTo18 < 365 ? 'text-warn' : ''}`}>
+                <span
+                  className={`text-sm font-medium ${details.daysTo18 < 365 ? 'text-warn' : ''}`}
+                >
                   {formatTimeTo18(details.daysTo18)}
                 </span>
               </div>
@@ -173,20 +171,37 @@ export default function ScoutDetailsPage() {
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted">Current Position:</span>
-                <span className="text-sm font-medium">{details.porStatus.currentPosition || 'None'}</span>
+                <span className="text-sm font-medium">
+                  {details.porStatus.currentPosition || 'None'}
+                </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-sm text-muted">Start Date:</span>
-                <span className="text-sm font-medium">{formatDate(details.porStatus.startDate)}</span>
+                <span className="text-sm text-muted">Total Days (since rank):</span>
+                <span className="text-sm font-medium">
+                  {details.porStatus.daysCompleted} / {details.porStatus.daysRequired}
+                </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-muted">Days Completed:</span>
-                <span className="text-sm font-medium">{details.porStatus.daysCompleted}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-muted">Days Required:</span>
-                <span className="text-sm font-medium">{details.porStatus.daysRequired}</span>
-              </div>
+              {details.porStatus.positions.length > 0 && (
+                <div className="mt-4">
+                  <h4 className="text-sm font-semibold mb-2">Positions Since Current Rank:</h4>
+                  <ul className="space-y-2">
+                    {details.porStatus.positions.map((pos, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-center justify-between p-2 rounded-lg bg-bg border border-border"
+                      >
+                        <div>
+                          <span className="text-sm font-medium">{pos.positionName}</span>
+                          <span className="text-xs text-muted ml-2">
+                            {formatDate(pos.startDate)} - {pos.endDate ? formatDate(pos.endDate) : 'Present'}
+                          </span>
+                        </div>
+                        <span className="text-sm text-muted">{pos.daysCountedForRank} days</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -194,20 +209,46 @@ export default function ScoutDetailsPage() {
         {/* Service Hours */}
         <Card>
           <CardContent>
-            <h3 className="text-lg font-semibold mb-4">Service Hours</h3>
+            <h3 className="text-lg font-semibold mb-4">Service Hours (Since Current Rank)</h3>
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted">Service Hours:</span>
                 <span className="text-sm font-medium">
-                  {details.serviceHoursStatus.serviceHours} / {details.serviceHoursStatus.serviceRequired}
+                  {details.serviceHoursStatus.serviceHours} /{' '}
+                  {details.serviceHoursStatus.serviceRequired}
                 </span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted">Conservation Hours:</span>
                 <span className="text-sm font-medium">
-                  {details.serviceHoursStatus.conservationHours} / {details.serviceHoursStatus.conservationRequired}
+                  {details.serviceHoursStatus.conservationHours} /{' '}
+                  {details.serviceHoursStatus.conservationRequired}
                 </span>
               </div>
+              {details.serviceHoursStatus.projects.length > 0 && (
+                <div className="mt-4">
+                  <h4 className="text-sm font-semibold mb-2">Service Projects:</h4>
+                  <ul className="space-y-2">
+                    {details.serviceHoursStatus.projects.map((project, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-center justify-between p-2 rounded-lg bg-bg border border-border"
+                      >
+                        <div>
+                          <span className="text-sm font-medium">{project.activityName}</span>
+                          {project.isConservation && (
+                            <Chip tone="info" className="ml-2 text-xs">Conservation</Chip>
+                          )}
+                          <span className="text-xs text-muted ml-2">
+                            {formatDate(project.activityDate)}
+                          </span>
+                        </div>
+                        <span className="text-sm text-muted">{project.hourCount} hrs</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -225,7 +266,7 @@ export default function ScoutDetailsPage() {
                 <span className="text-sm text-muted">Required for Next Rank:</span>
                 <span className="text-sm font-medium">{details.meritBadgesSummary.required}</span>
               </div>
-              <Button 
+              <Button
                 variant="primary"
                 onClick={() => navigate(`/scouts/${scoutId}/merit-badges`)}
                 className="w-full mt-2"
@@ -246,14 +287,15 @@ export default function ScoutDetailsPage() {
               <div className="flex justify-between items-center mb-2">
                 <span className="text-sm text-muted">Activity Time:</span>
                 <span className="text-sm font-medium">
-                  {details.rankProgress.activityTimeCompleted} / {details.rankProgress.activityTimeRequired} months
+                  {details.rankProgress.activityTimeCompleted} /{' '}
+                  {details.rankProgress.activityTimeRequired} months
                 </span>
               </div>
               <div className="w-full h-2 bg-border rounded-full overflow-hidden">
-                <div 
+                <div
                   className="h-full bg-brand transition-all duration-300"
-                  style={{ 
-                    width: `${Math.min(100, (details.rankProgress.activityTimeCompleted / details.rankProgress.activityTimeRequired) * 100)}%` 
+                  style={{
+                    width: `${Math.min(100, (details.rankProgress.activityTimeCompleted / details.rankProgress.activityTimeRequired) * 100)}%`,
                   }}
                 />
               </div>
@@ -267,9 +309,14 @@ export default function ScoutDetailsPage() {
                 <p className="text-sm text-muted">No requirements completed yet</p>
               ) : (
                 <ul className="space-y-2">
-                  {details.rankProgress.requirementsCompleted.map((req: any, idx: number) => (
-                    <li key={idx} className="flex items-start gap-3 p-2 rounded-lg bg-ok/10 border border-ok/30">
-                      <Chip tone="ok" className="flex-shrink-0">{req.code}</Chip>
+                  {details.rankProgress.requirementsCompleted.map((req, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-3 p-2 rounded-lg bg-ok/10 border border-ok/30"
+                    >
+                      <Chip tone="ok" className="flex-shrink-0">
+                        {req.code}
+                      </Chip>
                       <span className="text-sm text-ok flex-1">{req.description}</span>
                     </li>
                   ))}
@@ -283,22 +330,27 @@ export default function ScoutDetailsPage() {
                 <p className="text-sm text-muted">All requirements completed!</p>
               ) : (
                 <ul className="space-y-2">
-                  {details.rankProgress.requirementsNeeded.map((req: any, idx: number) => {
-                    const isLongest = details.rankProgress.longestTimeRequirement && 
-                                     req.id === details.rankProgress.longestTimeRequirement.id;
+                  {details.rankProgress.requirementsNeeded.map((req, idx) => {
+                    const isLongest =
+                      details.rankProgress.longestTimeRequirement &&
+                      req.code === details.rankProgress.longestTimeRequirement.code;
                     return (
-                      <li 
-                        key={idx} 
+                      <li
+                        key={idx}
                         className={`flex items-start gap-3 p-2 rounded-lg ${
-                          isLongest 
-                            ? 'bg-warn/10 border border-warn/30' 
+                          isLongest
+                            ? 'bg-warn/10 border border-warn/30'
                             : 'bg-bg border border-border'
                         }`}
                       >
-                        <Chip tone={isLongest ? "warn" : "neutral"} className="flex-shrink-0">{req.code}</Chip>
+                        <Chip tone={isLongest ? 'warn' : 'neutral'} className="flex-shrink-0">
+                          {req.code}
+                        </Chip>
                         <span className="text-sm flex-1">{req.description}</span>
                         {req.minDays > 0 && (
-                          <span className={`text-xs font-medium flex-shrink-0 ${isLongest ? 'text-warn' : 'text-muted'}`}>
+                          <span
+                            className={`text-xs font-medium flex-shrink-0 ${isLongest ? 'text-warn' : 'text-muted'}`}
+                          >
                             {req.minDays} days
                             {isLongest && ' (Longest)'}
                           </span>
@@ -319,7 +371,9 @@ export default function ScoutDetailsPage() {
           <h3 className="text-lg font-semibold mb-4">Eagle-Required Merit Badges</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <h4 className="text-md font-semibold mb-3">Completed ({details.eagleMeritBadges.completed.length})</h4>
+              <h4 className="text-md font-semibold mb-3">
+                Completed ({details.eagleMeritBadges.completed.length})
+              </h4>
               <ul className="space-y-2">
                 {details.eagleMeritBadges.completed.map((badge, idx) => (
                   <li key={idx} className="flex items-center gap-2">
@@ -328,9 +382,11 @@ export default function ScoutDetailsPage() {
                 ))}
               </ul>
             </div>
-            
+
             <div>
-              <h4 className="text-md font-semibold mb-3">In Progress ({details.eagleMeritBadges.inProgress.length})</h4>
+              <h4 className="text-md font-semibold mb-3">
+                In Progress ({details.eagleMeritBadges.inProgress.length})
+              </h4>
               <ul className="space-y-2">
                 {details.eagleMeritBadges.inProgress.map((badge, idx) => (
                   <li key={idx} className="flex items-center gap-2">
@@ -339,9 +395,11 @@ export default function ScoutDetailsPage() {
                 ))}
               </ul>
             </div>
-            
+
             <div>
-              <h4 className="text-md font-semibold mb-3">Needed ({details.eagleMeritBadges.needed.length})</h4>
+              <h4 className="text-md font-semibold mb-3">
+                Needed ({details.eagleMeritBadges.needed.length})
+              </h4>
               <ul className="space-y-2">
                 {details.eagleMeritBadges.needed.map((badge, idx) => (
                   <li key={idx} className="flex items-center gap-2">
@@ -358,13 +416,15 @@ export default function ScoutDetailsPage() {
       <Card>
         <CardContent>
           <h3 className="text-lg font-semibold mb-2">Generate Status Summary</h3>
-          <p className="text-sm text-muted mb-4">Create an email-ready summary of this scout's advancement status</p>
-          
+          <p className="text-sm text-muted mb-4">
+            Create an email-ready summary of this scout's advancement status
+          </p>
+
           <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center mb-4">
             <label className="flex items-center gap-2 text-sm">
               <span className="text-muted">Detail Level:</span>
-              <Select 
-                value={detailLevel} 
+              <Select
+                value={detailLevel}
                 onChange={(e) => setDetailLevel(e.target.value as DetailLevel)}
                 className="w-40"
               >
@@ -373,12 +433,8 @@ export default function ScoutDetailsPage() {
                 <option value={DetailLevel.Low}>Low Detail</option>
               </Select>
             </label>
-            
-            <Button 
-              variant="primary"
-              onClick={handleGenerateSummary}
-              disabled={generatingSummary}
-            >
+
+            <Button variant="primary" onClick={handleGenerateSummary} disabled={generatingSummary}>
               {generatingSummary ? 'Generating...' : 'Generate Summary'}
             </Button>
           </div>
@@ -391,7 +447,9 @@ export default function ScoutDetailsPage() {
                   Copy to Clipboard
                 </Button>
               </div>
-              <pre className="p-4 bg-bg border border-border rounded-lg text-sm whitespace-pre-wrap overflow-x-auto">{summary}</pre>
+              <pre className="p-4 bg-bg border border-border rounded-lg text-sm whitespace-pre-wrap overflow-x-auto">
+                {summary}
+              </pre>
             </div>
           )}
         </CardContent>

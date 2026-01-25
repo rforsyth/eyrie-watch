@@ -2,11 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ScoutDetailsPage from '../src/pages/scout-details-page';
-import { DetailLevel } from '../src/types/electron';
 
 /**
  * Unit Tests for ScoutDetailsPage Component
- * 
+ *
  * These tests verify that ScoutDetailsPage uses Card, Button, and Chip components,
  * uses Tailwind classes for progress bars, and maintains existing functionality.
  */
@@ -49,7 +48,12 @@ const mockScoutDetails = {
       { id: '3', code: '2a', description: 'Requirement 2a needed', minDays: 30 },
       { id: '4', code: '2b', description: 'Requirement 2b needed', minDays: 90 },
     ],
-    longestTimeRequirement: { id: '4', code: '2b', description: 'Requirement 2b needed', minDays: 90 },
+    longestTimeRequirement: {
+      id: '4',
+      code: '2b',
+      description: 'Requirement 2b needed',
+      minDays: 90,
+    },
   },
   eagleMeritBadges: {
     completed: ['First Aid', 'Camping', 'Citizenship in the Community'],
@@ -70,8 +74,8 @@ const mockElectronAPI = {
 
 beforeEach(() => {
   // Setup window.electronAPI mock
-  (window as any).electronAPI = mockElectronAPI;
-  
+  (window as unknown as { electronAPI: typeof mockElectronAPI }).electronAPI = mockElectronAPI;
+
   // Reset mock call counts
   vi.clearAllMocks();
 });
@@ -80,13 +84,14 @@ beforeEach(() => {
  * Helper function to render ScoutDetailsPage with Router
  */
 const renderScoutDetailsPage = (scoutId = '1') => {
-  return render(
+  const result = render(
     <MemoryRouter initialEntries={[`/scouts/${scoutId}`]}>
       <Routes>
         <Route path="/scouts/:scoutId" element={<ScoutDetailsPage />} />
       </Routes>
     </MemoryRouter>
   );
+  return result;
 };
 
 describe('ScoutDetailsPage - Unit Tests', () => {
@@ -106,7 +111,9 @@ describe('ScoutDetailsPage - Unit Tests', () => {
       });
 
       // Verify Card components are rendered (they have specific Tailwind classes)
-      const cards = container.querySelectorAll('.rounded-xl.border.border-border.bg-surface.shadow-soft');
+      const cards = container.querySelectorAll(
+        '.rounded-xl.border.border-border.bg-surface.shadow-soft'
+      );
       expect(cards.length).toBeGreaterThan(0);
 
       // Verify Basic Information section is present
@@ -118,7 +125,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Card component for Position of Responsibility section', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -134,7 +141,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Card component for Service Hours section', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -150,7 +157,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Card component for Merit Badges section', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -166,7 +173,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Card component for Rank Progress section', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -181,7 +188,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Card component for Eagle Merit Badges section', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -198,7 +205,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Card component for Status Summary Generator section', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -218,7 +225,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Button component for back navigation', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      const { container } = renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -236,7 +243,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Button component for View Merit Badge Details', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -253,7 +260,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Button component for Generate Summary', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -290,7 +297,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Chip components with ok tone for completed requirements', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      const { container } = renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -307,7 +314,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Chip components with warn tone for longest time requirement', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      const { container } = renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -324,7 +331,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should use Chip components for Eagle merit badges with appropriate tones', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      const { container } = renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -367,11 +374,15 @@ describe('ScoutDetailsPage - Unit Tests', () => {
       });
 
       // Verify progress bar container uses Tailwind classes
-      const progressBar = container.querySelector('.w-full.h-2.bg-border.rounded-full.overflow-hidden');
+      const progressBar = container.querySelector(
+        '.w-full.h-2.bg-border.rounded-full.overflow-hidden'
+      );
       expect(progressBar).toBeTruthy();
 
       // Verify progress fill uses Tailwind classes
-      const progressFill = progressBar?.querySelector('.h-full.bg-brand.transition-all.duration-300');
+      const progressFill = progressBar?.querySelector(
+        '.h-full.bg-brand.transition-all.duration-300'
+      );
       expect(progressFill).toBeTruthy();
 
       // Verify progress percentage is calculated correctly
@@ -382,7 +393,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should display correct progress percentage', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -402,7 +413,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should load scout details on mount', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage('1');
+      const { container: _container } = renderScoutDetailsPage('1');
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -417,7 +428,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should display scout name in header', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -431,7 +442,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should display all scout information correctly', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -454,7 +465,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should display requirements correctly', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -475,7 +486,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should display Eagle merit badges correctly', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(mockScoutDetails);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -500,7 +511,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should handle loading state', async () => {
       mockElectronAPI.scouts.getDetails.mockImplementation(() => new Promise(() => {}));
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Verify loading spinner is displayed
       expect(screen.getByText('Loading scout details...')).toBeTruthy();
@@ -509,7 +520,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should handle error state', async () => {
       mockElectronAPI.scouts.getDetails.mockRejectedValue(new Error('Failed to load'));
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for error to be displayed
       await waitFor(() => {
@@ -523,7 +534,7 @@ describe('ScoutDetailsPage - Unit Tests', () => {
     it('should handle scout not found', async () => {
       mockElectronAPI.scouts.getDetails.mockResolvedValue(null);
 
-      renderScoutDetailsPage();
+      const { container: _container } = renderScoutDetailsPage();
 
       // Wait for error to be displayed
       await waitFor(() => {

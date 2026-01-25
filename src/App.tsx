@@ -4,6 +4,7 @@ import HomePage from './pages/home-page';
 import DataPage from './pages/data-page';
 import ScoutDetailsPage from './pages/scout-details-page';
 import MeritBadgeDetailsPage from './pages/merit-badge-details-page';
+import MeritBadgeRequirementsPage from './pages/merit-badge-requirements-page';
 import AdministrationPage from './pages/administration-page';
 import { AppShell } from './components/app-shell';
 
@@ -18,28 +19,28 @@ function App() {
   const initializeApp = async () => {
     try {
       setLoadingMessage('Loading reference data...');
-      
+
       if (!window.electronAPI) {
         throw new Error('Application not properly initialized. Please restart the application.');
       }
-      
+
       // Auto-load reference data if not already loaded
       const freshness = await window.electronAPI.import.getDataFreshness();
-      
+
       // Check if rank requirements need to be loaded
       if (freshness.RANK_REQUIREMENTS === null) {
         setLoadingMessage('Loading rank requirements...');
         // Reference data will be loaded on demand or manually by user
       }
-      
+
       // Check if badge requirements need to be loaded
       if (freshness.BADGE_REQUIREMENTS === null) {
         setLoadingMessage('Loading merit badge requirements...');
         // Reference data will be loaded on demand or manually by user
       }
-      
+
       setLoadingMessage('Ready!');
-      
+
       // Small delay to show "Ready!" message
       setTimeout(() => {
         setIsLoading(false);
@@ -56,9 +57,9 @@ function App() {
       <div className="splash-screen">
         <div className="splash-content">
           <div className="splash-logo-container">
-            <img 
-              src="/data/images/eyrie-watch-badge.png" 
-              alt="EyrieWatch Logo" 
+            <img
+              src="/data/images/eyrie-watch-badge.png"
+              alt="EyrieWatch Logo"
               className="splash-logo"
               onError={(e) => {
                 // Hide image if it fails to load
@@ -84,7 +85,7 @@ function App() {
   );
 }
 
-type NavKey = "scouts" | "data" | "admin";
+type NavKey = 'scouts' | 'data' | 'admin';
 
 function AppContent() {
   const navigate = useNavigate();
@@ -148,6 +149,7 @@ function AppContent() {
         <Route path="/admin" element={<AdministrationPage />} />
         <Route path="/scouts/:scoutId" element={<ScoutDetailsPage />} />
         <Route path="/scouts/:scoutId/merit-badges" element={<MeritBadgeDetailsPage />} />
+        <Route path="/scouts/:scoutId/merit-badges/:badgeName" element={<MeritBadgeRequirementsPage />} />
       </Routes>
     </AppShell>
   );

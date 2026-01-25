@@ -11,23 +11,23 @@ describe('ScoutStatus', () => {
       data: {
         name: 'Test Scout',
         patrol: 'Eagle Patrol',
-        birthDate: new Date('2010-01-15')
-      }
+        birthDate: new Date('2010-01-15'),
+      },
     });
 
     // Create rank awards
     const scoutRank = await prisma.award.create({
       data: {
         name: 'Scout',
-        type: 'RANK'
-      }
+        type: 'RANK',
+      },
     });
 
     const tenderfootRank = await prisma.award.create({
       data: {
         name: 'Tenderfoot',
-        type: 'RANK'
-      }
+        type: 'RANK',
+      },
     });
 
     // Create requirements for Tenderfoot
@@ -38,8 +38,8 @@ describe('ScoutStatus', () => {
         description: 'Repeat from memory the Scout Oath',
         minDays: 0,
         awardType: 'RANK',
-        awardName: 'Tenderfoot'
-      }
+        awardName: 'Tenderfoot',
+      },
     });
 
     const req2 = await prisma.requirement.create({
@@ -49,8 +49,8 @@ describe('ScoutStatus', () => {
         description: 'Demonstrate how to display, raise, lower, and fold the American flag',
         minDays: 30,
         awardType: 'RANK',
-        awardName: 'Tenderfoot'
-      }
+        awardName: 'Tenderfoot',
+      },
     });
 
     // Scout has completed Scout rank (recently)
@@ -61,8 +61,8 @@ describe('ScoutStatus', () => {
         scoutName: scout.name,
         awardType: 'RANK',
         awardName: 'Scout',
-        earnedDate: new Date('2025-06-01') // Less than 12 months ago
-      }
+        earnedDate: new Date('2025-06-01'), // Less than 12 months ago
+      },
     });
 
     // Scout has completed one Tenderfoot requirement (recently)
@@ -74,8 +74,8 @@ describe('ScoutStatus', () => {
         awardType: 'RANK',
         awardName: 'Tenderfoot',
         code: '1a',
-        completedDate: new Date('2025-12-01') // Recent progress
-      }
+        completedDate: new Date('2025-12-01'), // Recent progress
+      },
     });
 
     // Scout has incomplete requirement
@@ -87,8 +87,8 @@ describe('ScoutStatus', () => {
         awardType: 'RANK',
         awardName: 'Tenderfoot',
         code: '2a',
-        completedDate: null
-      }
+        completedDate: null,
+      },
     });
 
     // Add service hours
@@ -99,8 +99,8 @@ describe('ScoutStatus', () => {
         activityName: 'Park Cleanup',
         activityDate: new Date('2024-03-01'),
         hourCount: 3,
-        isConservation: false
-      }
+        isConservation: false,
+      },
     });
 
     await prisma.scoutServiceHour.create({
@@ -110,8 +110,8 @@ describe('ScoutStatus', () => {
         activityName: 'Tree Planting',
         activityDate: new Date('2024-03-15'),
         hourCount: 2,
-        isConservation: true
-      }
+        isConservation: true,
+      },
     });
 
     // Add leadership position
@@ -121,39 +121,39 @@ describe('ScoutStatus', () => {
         scoutName: scout.name,
         positionName: 'Patrol Leader',
         startDate: new Date('2024-01-01'),
-        endDate: null
-      }
+        endDate: null,
+      },
     });
 
     // Fetch the complete scout with relations
-    testScout = await prisma.scout.findUnique({
+    testScout = (await prisma.scout.findUnique({
       where: { id: scout.id },
       include: {
         awards: {
           include: {
-            award: true
-          }
+            award: true,
+          },
         },
         requirements: {
           include: {
             requirement: {
               include: {
-                award: true
-              }
-            }
-          }
+                award: true,
+              },
+            },
+          },
         },
         serviceHours: true,
-        leadershipPos: true
-      }
-    }) as ScoutWithRelations;
+        leadershipPos: true,
+      },
+    })) as ScoutWithRelations;
   });
 
   describe('getAge', () => {
     it('should calculate age correctly', () => {
       const status = new ScoutStatus(testScout);
       const age = status.getAge();
-      
+
       // Scout born in 2010, should be around 15-16 years old in 2026
       expect(age).toBeGreaterThanOrEqual(15);
       expect(age).toBeLessThanOrEqual(16);
@@ -164,7 +164,7 @@ describe('ScoutStatus', () => {
     it('should calculate days to 18 correctly', () => {
       const status = new ScoutStatus(testScout);
       const daysTo18 = status.getDaysTo18();
-      
+
       // Should be positive and reasonable
       expect(daysTo18).toBeGreaterThan(0);
       expect(daysTo18).toBeLessThan(1000); // Less than ~3 years
@@ -175,7 +175,7 @@ describe('ScoutStatus', () => {
     it('should return the highest completed rank', () => {
       const status = new ScoutStatus(testScout);
       const currentRank = status.getCurrentRank();
-      
+
       expect(currentRank).toBe('Scout');
     });
   });
@@ -184,7 +184,7 @@ describe('ScoutStatus', () => {
     it('should return the next rank in progression', () => {
       const status = new ScoutStatus(testScout);
       const nextRank = status.getNextRank();
-      
+
       expect(nextRank).toBe('Tenderfoot');
     });
   });
@@ -193,7 +193,7 @@ describe('ScoutStatus', () => {
     it('should calculate rank progress correctly', () => {
       const status = new ScoutStatus(testScout);
       const progress = status.getRankProgress();
-      
+
       expect(progress.currentRank).toBe('Scout');
       expect(progress.nextRank).toBe('Tenderfoot');
       expect(progress.requirementsCompleted).toBe(1);
@@ -206,7 +206,7 @@ describe('ScoutStatus', () => {
     it('should find the requirement with longest time demand', () => {
       const status = new ScoutStatus(testScout);
       const longest = status.getLongestTimeRequirement();
-      
+
       expect(longest).not.toBeNull();
       expect(longest?.minDays).toBe(30);
       expect(longest?.code).toBe('2a');
@@ -217,7 +217,7 @@ describe('ScoutStatus', () => {
     it('should calculate total service hours correctly', () => {
       const status = new ScoutStatus(testScout);
       const serviceHours = status.getTotalServiceHours();
-      
+
       expect(serviceHours).toBe(3);
     });
   });
@@ -226,7 +226,7 @@ describe('ScoutStatus', () => {
     it('should calculate total conservation hours correctly', () => {
       const status = new ScoutStatus(testScout);
       const conservationHours = status.getTotalConservationHours();
-      
+
       expect(conservationHours).toBe(2);
     });
   });
@@ -235,7 +235,7 @@ describe('ScoutStatus', () => {
     it('should return service hours status for target rank', () => {
       const status = new ScoutStatus(testScout);
       const serviceStatus = status.getServiceHoursStatus('Star');
-      
+
       expect(serviceStatus.serviceHours).toBe(3);
       expect(serviceStatus.conservationHours).toBe(2);
       expect(serviceStatus.serviceRequired).toBe(6);
@@ -247,7 +247,7 @@ describe('ScoutStatus', () => {
     it('should return current POR status', () => {
       const status = new ScoutStatus(testScout);
       const porStatus = status.getCurrentPor();
-      
+
       expect(porStatus.currentPosition).toBe('Patrol Leader');
       expect(porStatus.daysCompleted).toBeGreaterThan(0);
       expect(porStatus.startDate).not.toBeNull();
@@ -258,7 +258,7 @@ describe('ScoutStatus', () => {
     it('should categorize Eagle merit badges', () => {
       const status = new ScoutStatus(testScout);
       const eagleStatus = status.getEagleMeritBadgeStatus();
-      
+
       expect(eagleStatus.completed).toBeInstanceOf(Array);
       expect(eagleStatus.inProgress).toBeInstanceOf(Array);
       expect(eagleStatus.needed).toBeInstanceOf(Array);
@@ -270,7 +270,7 @@ describe('ScoutStatus', () => {
     it('should return merit badge progress', () => {
       const status = new ScoutStatus(testScout);
       const progress = status.getMeritBadgeProgress();
-      
+
       expect(progress).toBeInstanceOf(Array);
     });
   });
@@ -279,7 +279,7 @@ describe('ScoutStatus', () => {
     it('should return false for scout not needing attention', () => {
       const status = new ScoutStatus(testScout);
       const needsAttention = status.needsAttention();
-      
+
       // Scout is young and has recent progress
       expect(needsAttention).toBe(false);
     });
@@ -289,7 +289,7 @@ describe('ScoutStatus', () => {
     it('should generate summary with high detail', () => {
       const status = new ScoutStatus(testScout);
       const summary = status.generateSummary(DetailLevel.High);
-      
+
       expect(summary).toContain('Test Scout');
       expect(summary).toContain('Current Rank: Scout');
       expect(summary).toContain('Progress to Tenderfoot');
@@ -301,7 +301,7 @@ describe('ScoutStatus', () => {
     it('should generate summary with medium detail', () => {
       const status = new ScoutStatus(testScout);
       const summary = status.generateSummary(DetailLevel.Medium);
-      
+
       expect(summary).toContain('Test Scout');
       expect(summary.length).toBeLessThan(status.generateSummary(DetailLevel.High).length);
     });
@@ -309,7 +309,7 @@ describe('ScoutStatus', () => {
     it('should generate summary with low detail', () => {
       const status = new ScoutStatus(testScout);
       const summary = status.generateSummary(DetailLevel.Low);
-      
+
       expect(summary).toContain('Test Scout');
       expect(summary.length).toBeLessThan(status.generateSummary(DetailLevel.Medium).length);
     });

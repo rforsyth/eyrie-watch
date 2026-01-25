@@ -6,7 +6,7 @@ import { ImportType } from '../src/types/electron';
 
 /**
  * Unit Tests for HomePage Component
- * 
+ *
  * These tests verify that HomePage uses Card, Button, and Chip components,
  * displays data freshness banner correctly, and does not use old CSS classes.
  */
@@ -23,8 +23,8 @@ const mockElectronAPI = {
 
 beforeEach(() => {
   // Setup window.electronAPI mock
-  (window as any).electronAPI = mockElectronAPI;
-  
+  (window as unknown as { electronAPI: typeof mockElectronAPI }).electronAPI = mockElectronAPI;
+
   // Reset mock call counts
   vi.clearAllMocks();
 });
@@ -33,11 +33,12 @@ beforeEach(() => {
  * Helper function to render HomePage with Router
  */
 const renderHomePage = () => {
-  return render(
+  const result = render(
     <BrowserRouter>
       <HomePage />
     </BrowserRouter>
   );
+  return result;
 };
 
 describe('HomePage - Unit Tests', () => {
@@ -66,7 +67,9 @@ describe('HomePage - Unit Tests', () => {
       });
 
       // Verify Card components are rendered (they have specific Tailwind classes)
-      const cards = container.querySelectorAll('.rounded-xl.border.border-border.bg-surface.shadow-soft');
+      const cards = container.querySelectorAll(
+        '.rounded-xl.border.border-border.bg-surface.shadow-soft'
+      );
       expect(cards.length).toBeGreaterThan(0);
 
       // Verify welcome content is present
@@ -111,7 +114,9 @@ describe('HomePage - Unit Tests', () => {
       });
 
       // Verify Card components are rendered
-      const cards = container.querySelectorAll('.rounded-xl.border.border-border.bg-surface.shadow-soft');
+      const cards = container.querySelectorAll(
+        '.rounded-xl.border.border-border.bg-surface.shadow-soft'
+      );
       expect(cards.length).toBeGreaterThan(0);
 
       // Verify data freshness banner is present
@@ -159,7 +164,7 @@ describe('HomePage - Unit Tests', () => {
       // Verify table is inside a Card component
       const table = container.querySelector('table');
       expect(table).toBeTruthy();
-      
+
       // The table should be inside a Card (element with Card classes)
       const cardParent = table?.closest('.rounded-xl.border.border-border.bg-surface.shadow-soft');
       expect(cardParent).toBeTruthy();
@@ -194,7 +199,7 @@ describe('HomePage - Unit Tests', () => {
         [ImportType.SCOUT_LEADERSHIP_LOG]: 0,
       });
 
-      renderHomePage();
+      const { container: _container } = renderHomePage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -203,7 +208,7 @@ describe('HomePage - Unit Tests', () => {
 
       // Verify legend is present
       expect(screen.getByText('Legend')).toBeTruthy();
-      expect(screen.getByText(/Highlighted rows/)).toBeTruthy();
+      expect(screen.getByText(/Yellow text/)).toBeTruthy();
     });
   });
 
@@ -232,10 +237,12 @@ describe('HomePage - Unit Tests', () => {
       });
 
       // Verify Button component is used (has Button component classes)
-      const button = container.querySelector('button.inline-flex.items-center.justify-center.gap-2.rounded-lg');
+      const button = container.querySelector(
+        'button.inline-flex.items-center.justify-center.gap-2.rounded-lg'
+      );
       expect(button).toBeTruthy();
       expect(button?.textContent).toContain('Go to Data Import');
-      
+
       // Verify it has primary variant classes
       expect(button?.className).toContain('bg-brand');
       expect(button?.className).toContain('text-ink');
@@ -270,7 +277,7 @@ describe('HomePage - Unit Tests', () => {
         [ImportType.SCOUT_LEADERSHIP_LOG]: 5,
       });
 
-      const { container } = renderHomePage();
+      const { container: _container } = renderHomePage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -280,7 +287,7 @@ describe('HomePage - Unit Tests', () => {
       // Verify Button component is used for Update Data
       const button = screen.getByText('Update Data →').closest('button');
       expect(button).toBeTruthy();
-      
+
       // Verify it has secondary variant classes
       expect(button?.className).toContain('bg-surface');
       expect(button?.className).toContain('text-text');
@@ -332,7 +339,7 @@ describe('HomePage - Unit Tests', () => {
       // Verify Chip component is used (has Chip component classes)
       const chip = container.querySelector('span.inline-flex.items-center.rounded-full.border');
       expect(chip).toBeTruthy();
-      
+
       // Verify it has ok tone classes
       expect(chip?.className).toContain('border-ok/30');
       expect(chip?.className).toContain('bg-ok/10');
@@ -378,7 +385,7 @@ describe('HomePage - Unit Tests', () => {
       // Verify Chip component is used with warn tone
       const chip = container.querySelector('span.inline-flex.items-center.rounded-full.border');
       expect(chip).toBeTruthy();
-      
+
       // Verify it has warn tone classes
       expect(chip?.className).toContain('border-warn/30');
       expect(chip?.className).toContain('bg-warn/10');
@@ -424,7 +431,7 @@ describe('HomePage - Unit Tests', () => {
       // Verify Chip component is used with danger tone
       const chip = container.querySelector('span.inline-flex.items-center.rounded-full.border');
       expect(chip).toBeTruthy();
-      
+
       // Verify it has danger tone classes
       expect(chip?.className).toContain('border-danger/30');
       expect(chip?.className).toContain('bg-danger/10');
@@ -466,7 +473,7 @@ describe('HomePage - Unit Tests', () => {
         [ImportType.SCOUT_LEADERSHIP_LOG]: 0,
       });
 
-      renderHomePage();
+      const { container: _container } = renderHomePage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -509,7 +516,7 @@ describe('HomePage - Unit Tests', () => {
         [ImportType.SCOUT_LEADERSHIP_LOG]: 5,
       });
 
-      renderHomePage();
+      const { container: _container } = renderHomePage();
 
       // Wait for loading to complete
       await waitFor(() => {

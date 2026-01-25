@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ScoutListItem, ImportType } from '../types/electron';
+import { ScoutListItem } from '../types/electron';
 import LoadingSpinner from '../components/loading-spinner';
 import ErrorMessage from '../components/error-message';
-import { Card, Button, Chip } from '../components/primitives';
+import { Card, Button } from '../components/primitives';
 import { formatTimeTo18 } from '../utils/time-format';
+import { useToast } from '../hooks/use-toast';
 
 type SortColumn = keyof ScoutListItem;
 type SortDirection = 'asc' | 'desc';
@@ -15,8 +16,9 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [sortColumn, setSortColumn] = useState<SortColumn>('name');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-  const [dataFreshness, setDataFreshness] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   useEffect(() => {
     loadData();
@@ -26,35 +28,13 @@ export default function HomePage() {
     try {
       setLoading(true);
       setError(null);
-      
+
       if (!window.electronAPI) {
         throw new Error('Application not properly initialized. Please restart the application.');
       }
-      
-      const [scoutList, freshness] = await Promise.all([
-        window.electronAPI.scouts.getAll(),
-        window.electronAPI.import.getDataFreshness()
-      ]);
-      
+
+      const scoutList = await window.electronAPI.scouts.getAll();
       setScouts(scoutList);
-      
-      // Calculate overall data freshness (most recent scout data import)
-      const scoutDataTypes: ImportType[] = [
-        ImportType.SCOUT_LIST,
-        ImportType.SCOUT_RANK_REQUIREMENTS,
-        ImportType.SCOUT_MERIT_BADGE_HISTORY,
-        ImportType.SCOUT_MERIT_BADGE_UNCOMPLETED_REQUIREMENTS,
-        ImportType.SCOUT_SERVICE_LOG,
-        ImportType.SCOUT_LEADERSHIP_LOG
-      ];
-      
-      const scoutDataFreshness = scoutDataTypes
-        .map(type => freshness[type])
-        .filter((days): days is number => days !== null && days !== undefined);
-      
-      if (scoutDataFreshness.length > 0) {
-        setDataFreshness(Math.min(...scoutDataFreshness));
-      }
     } catch (err) {
       setError(`Failed to load data: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
@@ -74,16 +54,16 @@ export default function HomePage() {
   const sortedScouts = [...scouts].sort((a, b) => {
     const aValue = a[sortColumn];
     const bValue = b[sortColumn];
-    
+
     let comparison = 0;
     if (typeof aValue === 'string' && typeof bValue === 'string') {
       comparison = aValue.localeCompare(bValue);
     } else if (typeof aValue === 'number' && typeof bValue === 'number') {
       comparison = aValue - bValue;
     } else if (typeof aValue === 'boolean' && typeof bValue === 'boolean') {
-      comparison = (aValue === bValue) ? 0 : aValue ? 1 : -1;
+      comparison = aValue === bValue ? 0 : aValue ? 1 : -1;
     }
-    
+
     return sortDirection === 'asc' ? comparison : -comparison;
   });
 
@@ -100,19 +80,51 @@ export default function HomePage() {
     return `${completed}/${total}`;
   };
 
-  const getFreshnessTone = (): "ok" | "warn" | "danger" | "neutral" => {
-    if (dataFreshness === null) return 'neutral';
-    if (dataFreshness === 0) return 'ok';
-    if (dataFreshness <= 7) return 'ok';
-    if (dataFreshness <= 30) return 'warn';
-    return 'danger';
+  const generateMarkdown = (): string => {
+    const lines: string[] = [];
+    const date = new Date().toLocaleDateString();
+
+    lines.push('# Scout Advancement Status');
+    lines.push('');
+    lines.push(`Generated: ${date}`);
+    lines.push('');
+    lines.push('| Name | Current Rank | Age | Time to 18 | Rank Req. | POR Days | Merit Badges |');
+    lines.push('|------|--------------|-----|------------|-----------|----------|--------------|');
+
+    for (const scout of sortedScouts) {
+      const hasAgeData = scout.age >= 0;
+      const age = hasAgeData ? String(scout.age) : '';
+      const timeTo18 = hasAgeData ? formatTimeTo18(scout.daysTo18) : '';
+      const rankReq = getCompletionStatus(scout.rankRequirementsCompleted, scout.rankRequirementsTotal);
+      const porDays = getCompletionStatus(scout.porDaysCompleted, scout.porDaysRequired);
+      const meritBadges = `${scout.meritBadgesCompleted} total, ${scout.eagleBadgesCompleted}/${scout.eagleBadgesRequired} eagle`;
+
+      lines.push(`| ${scout.name} | ${scout.currentRank} | ${age} | ${timeTo18} | ${rankReq} | ${porDays} | ${meritBadges} |`);
+    }
+
+    return lines.join('\n');
   };
 
-  const getFreshnessText = (): string => {
-    if (dataFreshness === null) return 'No data imported';
-    if (dataFreshness === 0) return 'Data updated today';
-    if (dataFreshness === 1) return 'Data updated 1 day ago';
-    return `Data updated ${dataFreshness} days ago`;
+  const handleExport = async () => {
+    if (!window.electronAPI) {
+      showToast('Export not available', 'error');
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const markdown = generateMarkdown();
+      const date = new Date().toISOString().split('T')[0];
+      const result = await window.electronAPI.export.saveMarkdown(markdown, `scout-status-${date}.md`);
+
+      if (result.success) {
+        showToast('Exported successfully', 'success');
+      }
+    } catch (err) {
+      showToast('Export failed', 'error');
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (loading) {
@@ -123,10 +135,7 @@ export default function HomePage() {
     return (
       <div className="max-w-7xl mx-auto p-4 md:p-6">
         <h2 className="text-2xl font-bold mb-4">Home</h2>
-        <ErrorMessage 
-          message={error}
-          onRetry={loadData}
-        />
+        <ErrorMessage message={error} onRetry={loadData} />
       </div>
     );
   }
@@ -140,13 +149,13 @@ export default function HomePage() {
           <p className="text-lg text-muted mb-8">
             Get started by importing your scout advancement data from TroopWebHost.
           </p>
-          
+
           <Card className="mb-8 text-left">
             <div className="p-6 md:p-8">
               <h3 className="text-xl font-bold mb-4">📊 Import Your Data</h3>
               <p className="text-muted mb-6">
-                EyrieWatch needs scout data to display advancement status. 
-                You'll need to export CSV files from TroopWebHost and import them here.
+                EyrieWatch needs scout data to display advancement status. You'll need to export CSV
+                files from TroopWebHost and import them here.
               </p>
               <Link to="/data">
                 <Button variant="primary" className="w-full md:w-auto text-base px-8 py-3">
@@ -184,143 +193,101 @@ export default function HomePage() {
     );
   }
 
-  // Has scouts - show scout list with data freshness indicator
+  // Has scouts - show scout list
   return (
     <div className="max-w-7xl mx-auto p-4 md:p-6">
-      <Card className="mb-6">
-        <div className="p-4 md:p-6 flex items-center gap-4 justify-center md:justify-between flex-wrap">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">📅</span>
-            <span className="font-medium">{getFreshnessText()}</span>
-          </div>
-          <Chip tone={getFreshnessTone()} className="text-sm px-3 py-1">
-            {getFreshnessText()}
-          </Chip>
-          <Link to="/data">
-            <Button variant="secondary" className="text-sm">
-              Update Data →
-            </Button>
-          </Link>
-        </div>
-      </Card>
-
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-2xl font-bold">Scout Advancement Status</h2>
-        <p className="text-muted">{scouts.length} scout{scouts.length !== 1 ? 's' : ''} in troop</p>
+      <div className="flex justify-end mb-4">
+        <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+          {exporting ? 'Exporting...' : 'Export to Markdown'}
+        </Button>
       </div>
-      
       <div className="overflow-x-auto -webkit-overflow-scrolling-touch">
         <Card>
           <table className="w-full border-collapse">
             <thead>
               <tr className="bg-brand/10 border-b border-border">
-                <th 
-                  onClick={() => handleSort('name')} 
+                <th
+                  onClick={() => handleSort('name')}
                   className="px-3 py-3 text-left font-semibold cursor-pointer select-none hover:bg-brand/20 transition whitespace-nowrap"
                 >
                   Name{getSortIndicator('name')}
                 </th>
-                <th 
-                  onClick={() => handleSort('currentRank')} 
+                <th
+                  onClick={() => handleSort('currentRank')}
                   className="px-3 py-3 text-left font-semibold cursor-pointer select-none hover:bg-brand/20 transition whitespace-nowrap"
                 >
                   Current Rank{getSortIndicator('currentRank')}
                 </th>
-                <th 
-                  onClick={() => handleSort('age')} 
+                <th
+                  onClick={() => handleSort('age')}
                   className="px-3 py-3 text-left font-semibold cursor-pointer select-none hover:bg-brand/20 transition whitespace-nowrap"
                 >
                   Age{getSortIndicator('age')}
                 </th>
-                <th 
-                  onClick={() => handleSort('daysTo18')} 
+                <th
+                  onClick={() => handleSort('daysTo18')}
                   className="px-3 py-3 text-left font-semibold cursor-pointer select-none hover:bg-brand/20 transition whitespace-nowrap"
                 >
                   Time to 18{getSortIndicator('daysTo18')}
                 </th>
-                <th 
-                  onClick={() => handleSort('rankRequirementsCompleted')} 
+                <th
+                  onClick={() => handleSort('rankRequirementsCompleted')}
                   className="px-3 py-3 text-left font-semibold cursor-pointer select-none hover:bg-brand/20 transition whitespace-nowrap"
                 >
                   Rank Req.{getSortIndicator('rankRequirementsCompleted')}
                 </th>
-                <th 
-                  onClick={() => handleSort('porDaysCompleted')} 
+                <th
+                  onClick={() => handleSort('porDaysCompleted')}
                   className="px-3 py-3 text-left font-semibold cursor-pointer select-none hover:bg-brand/20 transition whitespace-nowrap"
                 >
                   POR Days{getSortIndicator('porDaysCompleted')}
                 </th>
-                <th 
-                  onClick={() => handleSort('meritBadgesCompleted')} 
+                <th
+                  onClick={() => handleSort('meritBadgesCompleted')}
                   className="px-3 py-3 text-left font-semibold cursor-pointer select-none hover:bg-brand/20 transition whitespace-nowrap"
                 >
                   Merit Badges{getSortIndicator('meritBadgesCompleted')}
                 </th>
-                <th 
-                  onClick={() => handleSort('serviceHoursCompleted')} 
-                  className="px-3 py-3 text-left font-semibold cursor-pointer select-none hover:bg-brand/20 transition whitespace-nowrap"
-                >
-                  Service Hours{getSortIndicator('serviceHoursCompleted')}
-                </th>
               </tr>
             </thead>
             <tbody>
-              {sortedScouts.map((scout) => (
-                <tr
-                  key={scout.id}
-                  onClick={() => handleScoutClick(scout.id)}
-                  className={`cursor-pointer transition border-b border-border last:border-b-0 hover:bg-bg ${
-                    scout.needsAttention ? 'bg-danger/10 border-l-4 border-l-danger' : ''
-                  }`}
-                >
-                  <td className="px-3 py-3 font-medium whitespace-nowrap">{scout.name}</td>
-                  <td className="px-3 py-3 whitespace-nowrap">{scout.currentRank}</td>
-                  <td className="px-3 py-3 whitespace-nowrap">{scout.age}</td>
-                  <td className={`px-3 py-3 whitespace-nowrap ${scout.daysTo18 < 365 ? 'text-warn font-semibold' : ''}`}>
-                    {formatTimeTo18(scout.daysTo18)}
-                  </td>
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    {getCompletionStatus(scout.rankRequirementsCompleted, scout.rankRequirementsTotal)}
-                  </td>
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    {getCompletionStatus(scout.porDaysCompleted, scout.porDaysRequired)}
-                  </td>
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    {getCompletionStatus(scout.meritBadgesCompleted, scout.meritBadgesRequired)}
-                  </td>
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    {getCompletionStatus(scout.serviceHoursCompleted, scout.serviceHoursRequired)}
-                  </td>
-                </tr>
-              ))}
+              {sortedScouts.map((scout) => {
+                // Check if age data is available (age of -1 means no birthdate)
+                const hasAgeData = scout.age >= 0;
+
+                return (
+                  <tr
+                    key={scout.id}
+                    onClick={() => handleScoutClick(scout.id)}
+                    className="cursor-pointer transition border-b border-border last:border-b-0 hover:bg-bg"
+                  >
+                    <td className="px-3 py-3 font-medium whitespace-nowrap">{scout.name}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{scout.currentRank}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{hasAgeData ? scout.age : ''}</td>
+                    <td
+                      className={`px-3 py-3 whitespace-nowrap ${hasAgeData && scout.daysTo18 < 365 ? 'text-warn font-semibold' : ''}`}
+                    >
+                      {hasAgeData ? formatTimeTo18(scout.daysTo18) : ''}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {getCompletionStatus(
+                        scout.rankRequirementsCompleted,
+                        scout.rankRequirementsTotal
+                      )}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {getCompletionStatus(scout.porDaysCompleted, scout.porDaysRequired)}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {scout.meritBadgesCompleted} total, {scout.eagleBadgesCompleted}/{scout.eagleBadgesRequired} eagle
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </Card>
       </div>
-      
-      <Card className="mt-6">
-        <div className="p-4 md:p-6">
-          <h3 className="text-lg font-bold mb-4">Legend</h3>
-          <ul className="space-y-2 text-sm">
-            <li className="flex items-start gap-2">
-              <span className="inline-block w-4 h-4 bg-danger/10 border-l-4 border-l-danger rounded-sm mt-0.5 flex-shrink-0"></span>
-              <span><span className="font-medium">Highlighted rows</span> indicate scouts who need attention (behind on requirements or approaching age 18)</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="inline-block w-4 h-4 bg-warn/20 rounded-sm mt-0.5 flex-shrink-0"></span>
-              <span><span className="font-medium text-warn">Yellow text</span> indicates less than 1 year until age 18</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-brand mt-0.5">•</span>
-              <span>Click on any row to view detailed scout information</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-brand mt-0.5">•</span>
-              <span>Click column headers to sort by that column</span>
-            </li>
-          </ul>
-        </div>
-      </Card>
     </div>
   );
 }

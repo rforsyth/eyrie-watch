@@ -15,12 +15,12 @@ export function getDatabasePath(): string {
   if (process.env.NODE_ENV === 'test' || process.env.VITEST) {
     return path.join(process.cwd(), 'tests', 'test.db');
   }
-  
+
   // Check for development mode - either NODE_ENV or VITE_DEV_SERVER_URL indicates dev
   if (process.env.NODE_ENV === 'development' || process.env.VITE_DEV_SERVER_URL) {
     return path.join(process.cwd(), 'prisma', 'eyrie-watch.db');
   }
-  
+
   const userDataPath = app.getPath('userData');
   return path.join(userDataPath, 'eyrie-watch.db');
 }
@@ -63,10 +63,10 @@ export async function initializeDatabase(): Promise<PrismaClient> {
   try {
     // Test the connection and ensure schema exists
     await prisma.$connect();
-    
+
     // Run a simple query to verify the database is accessible
     await prisma.$queryRaw`SELECT 1`;
-    
+
     console.log('Database initialized successfully at:', dbPath);
   } catch (error) {
     console.error('Failed to initialize database:', error);

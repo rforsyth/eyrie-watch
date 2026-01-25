@@ -5,7 +5,7 @@ import MeritBadgeDetailsPage from '../src/pages/merit-badge-details-page';
 
 /**
  * Unit Tests for MeritBadgeDetailsPage Component
- * 
+ *
  * These tests verify that MeritBadgeDetailsPage uses Card, Button, and Chip components,
  * uses Tailwind grid classes for badge layout, and maintains filtering functionality.
  */
@@ -61,8 +61,8 @@ const mockElectronAPI = {
 
 beforeEach(() => {
   // Setup window.electronAPI mock
-  (window as any).electronAPI = mockElectronAPI;
-  
+  (window as unknown as { electronAPI: typeof mockElectronAPI }).electronAPI = mockElectronAPI;
+
   // Reset mock call counts
   vi.clearAllMocks();
 });
@@ -71,13 +71,14 @@ beforeEach(() => {
  * Helper function to render MeritBadgeDetailsPage with Router
  */
 const renderMeritBadgeDetailsPage = (scoutId = '1') => {
-  return render(
+  const result = render(
     <MemoryRouter initialEntries={[`/scouts/${scoutId}/merit-badges`]}>
       <Routes>
         <Route path="/scouts/:scoutId/merit-badges" element={<MeritBadgeDetailsPage />} />
       </Routes>
     </MemoryRouter>
   );
+  return result;
 };
 
 describe('MeritBadgeDetailsPage - Unit Tests', () => {
@@ -97,7 +98,9 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
       });
 
       // Verify Card components are rendered (they have specific Tailwind classes)
-      const cards = container.querySelectorAll('.rounded-xl.border.border-border.bg-surface.shadow-soft');
+      const cards = container.querySelectorAll(
+        '.rounded-xl.border.border-border.bg-surface.shadow-soft'
+      );
       expect(cards.length).toBeGreaterThan(0);
 
       // Verify summary statistics are displayed
@@ -110,7 +113,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Card component for each completed badge', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      const { container } = renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -126,7 +129,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Card component for each in-progress badge', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -141,7 +144,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Card component for each needed badge', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -157,7 +160,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Card component for legend section', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -178,7 +181,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Chip component with warn tone for Eagle Required badges', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      const { container } = renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -188,7 +191,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
       // Verify Eagle Required chips are present with warn tone
       const eagleChips = screen.getAllByText('Eagle Required');
       expect(eagleChips.length).toBeGreaterThan(0);
-      
+
       const firstEagleChip = eagleChips[0].closest('span');
       expect(firstEagleChip?.className).toContain('border-warn/30');
       expect(firstEagleChip?.className).toContain('bg-warn/10');
@@ -198,7 +201,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Chip component with ok tone for completed status', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -209,7 +212,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
       const completedChips = screen.getAllByText('Completed');
       // There are 3 completed badges + 1 "Completed" label in summary = 4 total
       expect(completedChips.length).toBe(4);
-      
+
       // Check the first badge's completed chip (not the summary label)
       const firstCompletedChip = completedChips[1].closest('span');
       expect(firstCompletedChip?.className).toContain('border-ok/30');
@@ -220,7 +223,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Chip component with info tone for time requirements', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -237,7 +240,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Chip component with neutral tone for not started status', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -247,7 +250,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
       // Verify Not Started chips are present with neutral tone
       const notStartedChips = screen.getAllByText('Not Started');
       expect(notStartedChips.length).toBe(3);
-      
+
       const firstNotStartedChip = notStartedChips[0].closest('span');
       expect(firstNotStartedChip?.className).toContain('border-border');
       expect(firstNotStartedChip?.className).toContain('bg-bg');
@@ -314,7 +317,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use Button component for back navigation', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -332,7 +335,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should use secondary variant for back button', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -355,7 +358,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should categorize badges into completed, in progress, and needed', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -371,7 +374,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should sort Eagle-required badges first within each category', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      const { container } = renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -393,7 +396,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should display progress information for in-progress badges', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -408,7 +411,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should display longest time requirement for in-progress badges', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -426,7 +429,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should display comments for in-progress badges', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -441,7 +444,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should display longest time requirement for needed badges', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -449,7 +452,9 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
       });
 
       // Verify longest time requirement is displayed for needed badges
-      expect(screen.getByText('Visit a place that is listed as a National Historic Landmark')).toBeTruthy();
+      expect(
+        screen.getByText('Visit a place that is listed as a National Historic Landmark')
+      ).toBeTruthy();
     });
 
     it('should handle empty categories gracefully', async () => {
@@ -460,7 +465,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
       };
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(emptyBadgeStatus);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -470,7 +475,9 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
       // Verify empty messages are displayed
       expect(screen.getByText('No merit badges completed yet')).toBeTruthy();
       expect(screen.getByText('No merit badges in progress')).toBeTruthy();
-      expect(screen.getByText('All required merit badges are completed or in progress!')).toBeTruthy();
+      expect(
+        screen.getByText('All required merit badges are completed or in progress!')
+      ).toBeTruthy();
     });
   });
 
@@ -482,7 +489,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should load merit badges on mount', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(mockBadgeStatus);
 
-      renderMeritBadgeDetailsPage('1');
+      const { container: _container } = renderMeritBadgeDetailsPage('1');
 
       // Wait for loading to complete
       await waitFor(() => {
@@ -497,7 +504,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should handle loading state', async () => {
       mockElectronAPI.meritBadges.getForScout.mockImplementation(() => new Promise(() => {}));
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Verify loading spinner is displayed
       expect(screen.getByText('Loading merit badges...')).toBeTruthy();
@@ -506,7 +513,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should handle error state', async () => {
       mockElectronAPI.meritBadges.getForScout.mockRejectedValue(new Error('Failed to load'));
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for error to be displayed
       await waitFor(() => {
@@ -520,7 +527,7 @@ describe('MeritBadgeDetailsPage - Unit Tests', () => {
     it('should handle badge status not found', async () => {
       mockElectronAPI.meritBadges.getForScout.mockResolvedValue(null);
 
-      renderMeritBadgeDetailsPage();
+      const { container: _container } = renderMeritBadgeDetailsPage();
 
       // Wait for error to be displayed
       await waitFor(() => {

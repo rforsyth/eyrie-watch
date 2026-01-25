@@ -5,7 +5,7 @@ import AdministrationPage from '../src/pages/administration-page';
 
 /**
  * Unit Tests for AdministrationPage Component
- * 
+ *
  * These tests verify that AdministrationPage uses Card and Button components,
  * uses Button danger variant for destructive actions, maintains modal functionality,
  * and clearly distinguishes danger zones.
@@ -33,8 +33,8 @@ vi.mock('react-router-dom', async () => {
 
 beforeEach(() => {
   // Setup window.electronAPI mock
-  (window as any).electronAPI = mockElectronAPI;
-  
+  (window as unknown as { electronAPI: typeof mockElectronAPI }).electronAPI = mockElectronAPI;
+
   // Reset mock call counts
   vi.clearAllMocks();
 });
@@ -43,11 +43,12 @@ beforeEach(() => {
  * Helper function to render AdministrationPage with Router
  */
 const renderAdministrationPage = () => {
-  return render(
+  const result = render(
     <BrowserRouter>
       <AdministrationPage />
     </BrowserRouter>
   );
+  return result;
 };
 
 describe('AdministrationPage - Unit Tests', () => {
@@ -60,14 +61,16 @@ describe('AdministrationPage - Unit Tests', () => {
       const { container } = renderAdministrationPage();
 
       // Verify Card components are rendered (they have specific Tailwind classes)
-      const cards = container.querySelectorAll('.rounded-xl.border.border-border.bg-surface.shadow-soft');
-      
+      const cards = container.querySelectorAll(
+        '.rounded-xl.border.border-border.bg-surface.shadow-soft'
+      );
+
       // Should have at least 3 cards (reference data, danger zone, app info)
       expect(cards.length).toBeGreaterThanOrEqual(3);
     });
 
     it('should use Card component for application information section', () => {
-      renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Verify application information is displayed
       expect(screen.getByText('Application Information')).toBeTruthy();
@@ -91,27 +94,27 @@ describe('AdministrationPage - Unit Tests', () => {
    */
   describe('Button Component with Danger Variant', () => {
     it('should use Button component with danger variant for Clear All Data', () => {
-      const { container } = renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Find the Clear All Data button
       const clearButton = screen.getByText('Clear All Data').closest('button');
       expect(clearButton).toBeTruthy();
-      
+
       // Verify it has danger variant classes
       expect(clearButton?.className).toContain('bg-danger');
       expect(clearButton?.className).toContain('text-white');
     });
 
     it('should use Button component with primary variant for import actions', () => {
-      const { container } = renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Find import buttons
       const rankButton = screen.getByText('Import Rank Requirements').closest('button');
       const badgeButton = screen.getByText('Import Merit Badge Requirements').closest('button');
-      
+
       expect(rankButton).toBeTruthy();
       expect(badgeButton).toBeTruthy();
-      
+
       // Verify they have primary variant classes
       expect(rankButton?.className).toContain('bg-brand');
       expect(rankButton?.className).toContain('text-ink');
@@ -120,7 +123,7 @@ describe('AdministrationPage - Unit Tests', () => {
     });
 
     it('should use Button components in modal with correct variants', async () => {
-      renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Click Clear All Data button to open modal
       const clearButton = screen.getByText('Clear All Data');
@@ -134,15 +137,15 @@ describe('AdministrationPage - Unit Tests', () => {
       // Find modal buttons
       const cancelButton = screen.getByText('Cancel').closest('button');
       const confirmButton = screen.getByText('Yes, Clear All Data').closest('button');
-      
+
       expect(cancelButton).toBeTruthy();
       expect(confirmButton).toBeTruthy();
-      
+
       // Verify Cancel button has secondary variant
       expect(cancelButton?.className).toContain('bg-surface');
       expect(cancelButton?.className).toContain('text-text');
       expect(cancelButton?.className).toContain('border');
-      
+
       // Verify Confirm button has danger variant
       expect(confirmButton?.className).toContain('bg-danger');
       expect(confirmButton?.className).toContain('text-white');
@@ -163,7 +166,7 @@ describe('AdministrationPage - Unit Tests', () => {
     });
 
     it('should display application information with proper styling', () => {
-      renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Verify all info labels and values are present
       expect(screen.getByText('Application Name:')).toBeTruthy();
@@ -187,7 +190,7 @@ describe('AdministrationPage - Unit Tests', () => {
    */
   describe('Modal Functionality Preserved', () => {
     it('should open confirmation modal when Clear All Data is clicked', async () => {
-      renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Click Clear All Data button
       const clearButton = screen.getByText('Clear All Data');
@@ -204,7 +207,7 @@ describe('AdministrationPage - Unit Tests', () => {
     });
 
     it('should close modal when Cancel is clicked', async () => {
-      renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Open modal
       const clearButton = screen.getByText('Clear All Data');
@@ -265,7 +268,9 @@ describe('AdministrationPage - Unit Tests', () => {
       expect(modalOverlay?.className).toContain('items-center');
       expect(modalOverlay?.className).toContain('justify-center');
 
-      const modalContent = container.querySelector('.bg-surface.rounded-xl.border.border-border.shadow-soft');
+      const modalContent = container.querySelector(
+        '.bg-surface.rounded-xl.border.border-border.shadow-soft'
+      );
       expect(modalContent).toBeTruthy();
     });
   });
@@ -281,14 +286,14 @@ describe('AdministrationPage - Unit Tests', () => {
       // Find the danger zone card
       const dangerCard = container.querySelector('.border-danger\\/30.bg-danger\\/5');
       expect(dangerCard).toBeTruthy();
-      
+
       // Verify danger zone heading has danger color
       const dangerHeading = screen.getByText('⚠️ Danger Zone');
       expect(dangerHeading.className).toContain('text-danger');
     });
 
     it('should display warning emoji and text in danger zone', () => {
-      renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Verify danger zone content
       expect(screen.getByText('⚠️ Danger Zone')).toBeTruthy();
@@ -296,7 +301,7 @@ describe('AdministrationPage - Unit Tests', () => {
     });
 
     it('should use danger color for warning text in danger zone', () => {
-      const { container } = renderAdministrationPage();
+      const { container: _container } = renderAdministrationPage();
 
       // Find the warning text
       const warningText = screen.getByText(/Clearing the database will remove all imported data/);

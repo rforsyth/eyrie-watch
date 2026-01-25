@@ -12,12 +12,12 @@ export function useToast() {
 
   const showToast = useCallback((message: string, type: ToastType = 'info') => {
     const id = `toast-${Date.now()}-${Math.random()}`;
-    setToasts(prev => [...prev, { id, message, type }]);
+    setToasts((prev) => [...prev, { id, message, type }]);
     return id;
   }, []);
 
   const hideToast = useCallback((id: string) => {
-    setToasts(prev => prev.filter(toast => toast.id !== id));
+    setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
   const showSuccess = useCallback((message: string) => showToast(message, 'success'), [showToast]);
@@ -32,6 +32,6 @@ export function useToast() {
     showSuccess,
     showError,
     showInfo,
-    showWarning
+    showWarning,
   };
 }
